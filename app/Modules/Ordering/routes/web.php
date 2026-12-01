@@ -9,4 +9,8 @@ PortalRoutes::web(function (): void {
     Route::get('/q/{token}', ResolveGateQrController::class)
         ->middleware('throttle:qr-scan')
         ->name('customer.scan');
+
+    Route::get('/integrasi-api', function () {
+        return view('integrasi-api');
+    })->name('integrasi-api');
 });
