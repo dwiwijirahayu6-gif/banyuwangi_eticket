@@ -8,8 +8,6 @@ use App\Models\Destination;
 use App\Models\Tenant;
 use App\Models\TenantBankAccount;
 use App\Models\UserTenantRole;
-use App\Modules\Admin\Http\Requests\StoreTenantRequest;
-use App\Modules\Admin\Services\CreateTenant;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -19,8 +17,6 @@ use Illuminate\Support\Str;
 final class AdminTenantController extends Controller
 {
     use AuthorizesRequests;
-
-    public function __construct(private CreateTenant $createTenant) {}
 
     public function index(Request $request): View
     {
@@ -55,22 +51,6 @@ final class AdminTenantController extends Controller
         return view('admin::tenants.index', compact('tenants'));
     }
 
-    public function create(): View
-    {
-        $this->authorize('create', Tenant::class);
-
-        return view('admin::tenants.create');
-    }
-
-    public function store(StoreTenantRequest $request): RedirectResponse
-    {
-        $data = $request->validated();
-        $tenant = $this->createTenant->handle($data, $request->file('image'));
-
-        return redirect()->route('admin.tenants.edit', $tenant)
-            ->with('status', "Destinasi '{$tenant->destination?->name}' dan akun Admin Tenant berhasil didaftarkan.");
-    }
-
     public function edit(Tenant $tenant): View
     {
         $this->authorize('update', $tenant);
@@ -99,24 +79,24 @@ final class AdminTenantController extends Controller
         $this->authorize('update', $tenant);
 
         $validated = $request->validate([
-            'destination_name'  => ['required', 'string', 'max:255'],
-            'location'          => ['required', 'string', 'max:255'],
-            'description'       => ['required', 'string'],
-            'operating_hours'   => ['nullable', 'string', 'max:255'],
-            'facilities'        => ['nullable', 'string'],
+            'destination_name' => ['required', 'string', 'max:255'],
+            'location' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string'],
+            'operating_hours' => ['nullable', 'string', 'max:255'],
+            'facilities' => ['nullable', 'string'],
             'safety_guidelines' => ['nullable', 'string'],
-            'image'             => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
+            'image' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
         ]);
 
         $destination = $tenant->destination;
         if (! $destination) {
-            $destination = new Destination();
+            $destination = new Destination;
             $destination->tenant_id = $tenant->id;
             $destination->slug = Str::slug($validated['destination_name']);
         }
 
         if ($request->hasFile('image')) {
-            $destination->image = 'storage/' . $request->file('image')->store('destinations', 'public');
+            $destination->image = 'storage/'.$request->file('image')->store('destinations', 'public');
         }
 
         $destination->name = $validated['destination_name'];
@@ -130,7 +110,7 @@ final class AdminTenantController extends Controller
         $destination->save();
 
         $tenant->update([
-            'name' => 'Pengelola ' . $validated['destination_name'],
+            'name' => 'Pengelola '.$validated['destination_name'],
         ]);
 
         return redirect()->route('admin.tenants.edit', $tenant)

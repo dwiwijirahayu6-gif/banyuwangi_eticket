@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Auth\TenantRegistrationController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DashboardRedirectController;
@@ -13,7 +14,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
-
 
 // --------------------------------------------------------------------------
 // 1. Portal Pelanggan / Publik (Katalog Wisata Banyuwangi)
@@ -71,7 +71,9 @@ Route::middleware('guest')->group(function () {
             $request->session()->regenerate();
             $lockout->clear($email); // Reset jika berhasil
 
-            return redirect()->intended(route('dashboard'));
+            return redirect()
+                ->intended(route('dashboard'))
+                ->with('success', 'Login berhasil. Selamat datang kembali.');
         }
 
         // Catat kegagalan jika password salah
@@ -88,6 +90,12 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [RegisterController::class, 'store'])
         ->middleware('guest')
         ->name('register.store');
+
+    Route::get('/register/tenant', [TenantRegistrationController::class, 'create'])
+        ->name('register.tenant');
+
+    Route::post('/register/tenant', [TenantRegistrationController::class, 'store'])
+        ->name('register.tenant.store');
 });
 
 Route::post('/logout', function (Request $request) {

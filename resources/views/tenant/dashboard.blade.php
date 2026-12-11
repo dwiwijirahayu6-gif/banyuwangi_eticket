@@ -9,6 +9,23 @@ $tenant = \App\Models\Tenant::where('code', (string)($tenant ?? ''))->first()
 @endphp
 
 <x-layouts.tenant :title="'Dashboard — ' . ($destination->name ?? $tenant->display_name)" :tenant="$tenant">
+    @php
+        $tenantStatus = $tenant->statusPresentation();
+        $tenantStatusClasses = match ($tenantStatus['tone']) {
+            'success' => 'border-emerald-200 bg-emerald-50 text-emerald-900',
+            'warning' => 'border-amber-200 bg-amber-50 text-amber-900',
+            'danger' => 'border-red-200 bg-red-50 text-red-900',
+            default => 'border-slate-200 bg-slate-50 text-slate-800',
+        };
+    @endphp
+
+    <div
+        role="status"
+        class="mb-6 rounded-xl border px-4 py-3 text-sm {{ $tenantStatusClasses }}"
+    >
+        {{ $tenantStatus['notice'] }}
+    </div>
+
     <div class="space-y-6">
 
         {{-- Banner Destinasi Wisata --}}

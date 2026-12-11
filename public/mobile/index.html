@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f172a">
+<title>BWI Healing Mobile</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <div class="logo">bwi<span>healing</span>.id</div>
+  <span class="pill-tag">Mobile</span>
+</header>
+
+<section class="hero">
+  <span class="tag">Banyuwangi tourism</span>
+  <h1>Kepingan surga<br>di ujung jawa</h1>
+  <p>Pesan tiket resmi destinasi wisata favorit di Kabupaten Banyuwangi secara cepat, mudah, dan terpercaya.</p>
+</section>
+
+<nav>
+  <button data-tab="dest" class="active">Destinasi</button>
+  <button data-tab="book">Cek Booking</button>
+  <button data-tab="staff">Petugas</button>
+</nav>
+
+<main>
+  <section id="dest">
+    <div id="destList">Memuat...</div>
+    <div id="destDetail" class="hide"></div>
+  </section>
+
+  <section id="book" class="hide">
+    <div class="card plain">
+      <label class="lbl">Kode booking</label>
+      <input id="bookCode" placeholder="Kode booking">
+      <label class="lbl">Email</label>
+      <input id="bookEmail" type="email" placeholder="Email saat memesan">
+      <button class="btn" id="btnBook">Cek Booking</button>
+    </div>
+    <div id="bookResult"></div>
+  </section>
+
+  <section id="staff" class="hide">
+    <div id="loginBox" class="card plain">
+      <label class="lbl">Email petugas</label>
+      <input id="email" type="email" placeholder="Email petugas" autocomplete="username">
+      <label class="lbl">Password</label>
+      <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+      <button class="btn" id="btnLogin">Login</button>
+    </div>
+    <div id="staffBox" class="hide">
+      <div class="card plain">
+        <div class="muted" id="staffInfo"></div>
+        <label class="lbl">Tenant</label>
+        <input id="tenantId" placeholder="Tenant ID / kode tenant">
+        <label class="lbl">Kode tiket / booking</label>
+        <input id="ticketCode" placeholder="Kode tiket atau kode booking">
+        <button class="btn" id="btnSearch">Cari Tiket</button>
+        <button class="btn gray" id="btnLogout">Logout</button>
+      </div>
+      <div id="ticketResult"></div>
+    </div>
+    <div id="staffMsg"></div>
+  </section>
+</main>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

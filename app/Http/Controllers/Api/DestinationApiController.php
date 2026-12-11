@@ -11,6 +11,7 @@ class DestinationApiController extends Controller
     public function index(): JsonResponse
     {
         $destinations = Destination::query()
+            ->whereHas('tenant', fn ($q) => $q->where('status', 'active'))
             ->select([
                 'id',
                 'tenant_id',
@@ -37,9 +38,11 @@ class DestinationApiController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        $destination = Destination::find($id);
+        $destination = Destination::query()
+            ->whereHas('tenant', fn ($q) => $q->where('status', 'active'))
+            ->find($id);
 
-        if (!$destination) {
+        if (! $destination) {
             return response()->json([
                 'success' => false,
                 'message' => 'Destinasi tidak ditemukan.',
@@ -50,6 +53,31 @@ class DestinationApiController extends Controller
             'success' => true,
             'message' => 'Detail destinasi berhasil diambil.',
             'data' => $destination,
+        ], 200);
+    }
+
+    public function ticketTypes(string $id): JsonResponse
+    {
+        $destination = Destination::query()
+            ->whereHas('tenant', fn ($q) => $q->where('status', 'active'))
+            ->find($id);
+
+        if (! $destination) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Destinasi tidak ditemukan.',
+            ], 404);
+        }
+
+        $types = $destination->ticketTypes()
+            ->where('is_available', true)
+            ->where('stock_qty', '>', 0)
+            ->get(['id', 'name', 'category', 'description', 'price']);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Jenis tiket berhasil diambil.',
+            'data' => $types,
         ], 200);
     }
 }

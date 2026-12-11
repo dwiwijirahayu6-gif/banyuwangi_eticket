@@ -92,7 +92,6 @@ new class extends Component
                 <h3 class="font-bold text-zinc-800">Pengelola Baru</h3>
                 <div class="flex items-center gap-3">
                     <a href="{{ route('admin.tenants.index') }}" class="text-xs text-zinc-500 hover:text-zinc-800">Lihat Semua</a>
-                    <a href="{{ route('admin.tenants.create') }}" class="text-xs text-emerald-600 font-semibold hover:underline">+ Tambah Wisata</a>
                 </div>
             </div>
             <div class="divide-y divide-zinc-100">

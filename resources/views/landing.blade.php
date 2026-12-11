@@ -32,12 +32,30 @@
 
             <!-- Tombol Login/Aksi -->
             <div class="flex items-center gap-3">
+                @auth
+                <span class="text-sm text-white">Halo, {{ auth()->user()->name }}</span>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-4 py-2 rounded-full transition">
+                        Keluar
+                    </button>
+                </form>
+                @else
                 <a href="/login" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-sm transition">
                     Login/Daftar
                 </a>
+                @endauth
             </div>
         </div>
     </header>
+
+    @if (session('success'))
+    <div class="max-w-7xl mx-auto w-full px-6 pt-5">
+        <p role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            {{ session('success') }}
+        </p>
+    </div>
+    @endif
 
     <!-- 2. HERO BANNER SECTION -->
     <section class="relative bg-slate-900 text-white min-h-[500px] flex items-center justify-center bg-cover bg-center" 

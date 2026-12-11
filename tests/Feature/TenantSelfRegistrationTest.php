@@ -58,7 +58,7 @@ class TenantSelfRegistrationTest extends TestCase
             ->assertSee('Tenant Anda masih menunggu aktivasi Super Admin')
             ->assertSee('Menunggu Aktivasi')
             ->assertDontSee('Jenis Tiket dan Tarif')
-            ->assertSee('data-update-uri=', false);
+            ->assertSee('Simpan Profil Destinasi');
 
         $this->get(route('tenant.destinasi', ['tenant' => $tenant->code]))
             ->assertRedirect(route('tenant.onboarding', ['tenant' => $tenant->code]));

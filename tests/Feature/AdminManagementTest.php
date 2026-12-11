@@ -9,7 +9,6 @@ use App\Modules\Admin\Services\ChangeCommissionSchedule;
 use App\Modules\Admin\Services\ManageBankAccount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class AdminManagementTest extends TestCase
@@ -35,31 +34,6 @@ class AdminManagementTest extends TestCase
         $operator = User::factory()->create(['role' => 'tenant_admin', 'status' => 'active']);
         $this->actingAs($operator);
         $this->get(route('admin.tenants.index'))->assertForbidden();
-    }
-
-    public function test_creating_tenant_also_creates_active_commission(): void
-    {
-        // Matikan pengiriman email asli saat testing
-        Notification::fake();
-
-        $this->actingAs($this->admin());
-
-        $this->post(route('admin.tenants.store'), [
-            'name' => 'Wisata Kawah Ijen',
-            'code' => 'IJEN',
-            'commission_rate' => '15',
-            // Tambahan data wajib dari Tahap 8.5:
-            'pic_name' => 'Budi',
-            'pic_email' => 'budi@example.com',
-            'bank_code' => 'BCA',
-            'account_holder' => 'Budi',
-            'account_number' => '1234567890',
-        ])->assertRedirect();
-
-        $tenant = Tenant::where('code', 'IJEN')->firstOrFail();
-
-        // Pastikan komisi awal terbuat
-        $this->assertSame(1, CommissionScheme::where('tenant_id', $tenant->id)->whereNull('valid_to')->count());
     }
 
     public function test_commission_schedule_is_effective_dated(): void
