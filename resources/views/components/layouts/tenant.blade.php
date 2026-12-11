@@ -10,6 +10,9 @@ $currentTenant = $resolved;
 }
 $tenantCode = ($currentTenant instanceof \App\Models\Tenant) ? $currentTenant->code : ($currentTenant ?? 'demo');
 $tenantName = ($currentTenant instanceof \App\Models\Tenant) ? $currentTenant->display_name : 'Pengelola Wisata';
+$tenantStatus = ($currentTenant instanceof \App\Models\Tenant)
+    ? $currentTenant->statusPresentation()
+    : ['label' => 'Status Tidak Diketahui', 'tone' => 'neutral'];
 $user = auth()->user();
 @endphp
 
@@ -184,9 +187,15 @@ $user = auth()->user();
                 </div>
 
                 <div class="flex items-center gap-3">
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        Aktif
+                    <span @class([
+                        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold',
+                        'border-emerald-200 bg-emerald-50 text-emerald-700' => $tenantStatus['tone'] === 'success',
+                        'border-amber-200 bg-amber-50 text-amber-700' => $tenantStatus['tone'] === 'warning',
+                        'border-red-200 bg-red-50 text-red-700' => $tenantStatus['tone'] === 'danger',
+                        'border-slate-200 bg-slate-50 text-slate-700' => $tenantStatus['tone'] === 'neutral',
+                    ])>
+                        <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                        {{ $tenantStatus['label'] }}
                     </span>
 
                     @isset($headerRight)

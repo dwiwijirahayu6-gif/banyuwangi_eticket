@@ -36,4 +36,54 @@ class Destination extends Model
     {
         return $this->hasMany(Gate::class);
     }
+
+    public function isOpen(): bool
+    {
+        $timeRange = $this->operatingTimeRange();
+
+        if ($timeRange === null) {
+            return true;
+        }
+
+        $now = now('Asia/Jakarta');
+        $opensAt = $now->copy()->setTimeFromTimeString($timeRange['opens_at']);
+        $closesAt = $now->copy()->setTimeFromTimeString($timeRange['closes_at']);
+
+        if ($closesAt->lessThanOrEqualTo($opensAt)) {
+            return $now->greaterThanOrEqualTo($opensAt) || $now->lessThan($closesAt);
+        }
+
+        return $now->greaterThanOrEqualTo($opensAt) && $now->lessThan($closesAt);
+    }
+
+    public function opensAtToday(): string
+    {
+        return str_replace(':', '.', $this->operatingTimeRange()['opens_at'] ?? '08:00');
+    }
+
+    /**
+     * @return array{opens_at: string, closes_at: string}|null
+     */
+    private function operatingTimeRange(): ?array
+    {
+        if (! preg_match('/(\d{1,2}[:.]\d{2})\s*[-–—]\s*(\d{1,2}[:.]\d{2})/', (string) $this->operating_hours, $matches)) {
+            return null;
+        }
+
+        $opensAt = str_replace('.', ':', $matches[1]);
+        $closesAt = str_replace('.', ':', $matches[2]);
+
+        foreach ([$opensAt, $closesAt] as $time) {
+            [$hour, $minute] = array_map('intval', explode(':', $time));
+
+            if ($hour > 23 || $minute > 59) {
+                return null;
+            }
+        }
+
+        return [
+            'opens_at' => str_pad($opensAt, 5, '0', STR_PAD_LEFT),
+            'closes_at' => str_pad($closesAt, 5, '0', STR_PAD_LEFT),
+        ];
+    }
 }

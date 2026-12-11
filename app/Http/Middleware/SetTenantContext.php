@@ -22,7 +22,7 @@ final class SetTenantContext
         if (! $tenant instanceof Tenant) {
             abort(404);
         }
-        if (! $tenant->isActive()) {
+        if (! in_array($tenant->status, ['active', 'inactive'], true)) {
             abort(403);
         }
 

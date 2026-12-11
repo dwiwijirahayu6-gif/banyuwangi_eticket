@@ -61,7 +61,7 @@ class LedgerService
             ->value('balance_after') ?? 0);
 
         $pendingWithdrawals = (float) (Withdrawal::where('tenant_id', $tenantId)
-            ->where('status', 'pending')
+            ->whereIn('status', ['pending', 'approved'])
             ->sum('amount') ?? 0);
 
         $availableBalance = max(0.0, $currentBalance - $pendingWithdrawals);
@@ -109,6 +109,54 @@ class LedgerService
                 'amount' => $amount,
                 'status' => 'pending',
                 'bank_account_info' => $bankInfo,
+            ]);
+        });
+    }
+
+    /**
+     * Record an approved withdrawal as a debit and prevent an overdrawn balance.
+     */
+    public function recordWithdrawalDisbursement(Withdrawal $withdrawal): LedgerEntry
+    {
+        return DB::transaction(function () use ($withdrawal): LedgerEntry {
+            Tenant::query()->lockForUpdate()->findOrFail($withdrawal->tenant_id);
+
+            $lockedWithdrawal = Withdrawal::query()
+                ->lockForUpdate()
+                ->findOrFail($withdrawal->id);
+
+            if ($lockedWithdrawal->status !== 'approved') {
+                throw new DomainException('Status pengajuan tidak sesuai untuk pencairan.');
+            }
+
+            $alreadyDisbursed = LedgerEntry::query()
+                ->where('withdrawal_id', $lockedWithdrawal->id)
+                ->where('transaction_type', 'debit_withdrawal')
+                ->exists();
+
+            if ($alreadyDisbursed) {
+                throw new DomainException('Pencairan untuk pengajuan ini sudah tercatat.');
+            }
+
+            $lastBalance = (float) (LedgerEntry::query()
+                ->where('tenant_id', $lockedWithdrawal->tenant_id)
+                ->lockForUpdate()
+                ->latest('id')
+                ->value('balance_after') ?? 0);
+
+            $amount = (float) $lockedWithdrawal->amount;
+
+            if ($amount > $lastBalance) {
+                throw new DomainException('Saldo ledger tidak mencukupi untuk mencatat pencairan ini.');
+            }
+
+            return LedgerEntry::create([
+                'tenant_id' => $lockedWithdrawal->tenant_id,
+                'booking_item_id' => null,
+                'withdrawal_id' => $lockedWithdrawal->id,
+                'transaction_type' => 'debit_withdrawal',
+                'amount' => $amount,
+                'balance_after' => $lastBalance - $amount,
             ]);
         });
     }

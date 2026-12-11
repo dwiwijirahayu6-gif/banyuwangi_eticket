@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\TenantProfileController;
 use App\Models\Tenant;
 use App\Modules\Catalog\Http\Controllers\TenantDestinationController;
+use App\Modules\Catalog\Http\Controllers\TenantOnboardingController;
 use App\Modules\Catalog\Http\Controllers\TenantTicketController;
 use App\Modules\Catalog\Http\Controllers\TenantVisitSlotController;
 use App\Support\Routing\PortalRoutes;
@@ -13,6 +15,10 @@ use Illuminate\Support\Facades\Route;
  * dan otomatis difilter oleh global scope TenantContext.
  */
 PortalRoutes::tenant(function (): void {
+    // Setup awal tenant baru sebelum destinasi terdaftar pada katalog.
+    Route::get('/onboarding', [TenantOnboardingController::class, 'edit'])->name('onboarding');
+    Route::post('/onboarding', [TenantOnboardingController::class, 'store'])->name('onboarding.store');
+
     // Profil Destinasi Wisata (FR-TEN-01 & UC-10)
     Route::get('/destinasi', [TenantDestinationController::class, 'edit'])->name('destinasi');
     Route::put('/destinasi', [TenantDestinationController::class, 'update'])->name('destinasi.update');
@@ -34,6 +40,6 @@ PortalRoutes::tenant(function (): void {
     Route::post('/jadwal-kuota/{visitSlot}/toggle', [TenantVisitSlotController::class, 'toggle'])->name('jadwal-kuota.toggle');
 
     // Pengaturan Akun Operator (Profil Tenant)
-    Route::get('/profil', [\App\Http\Controllers\TenantProfileController::class, 'index'])->name('profil');
-    Route::put('/profil', [\App\Http\Controllers\TenantProfileController::class, 'update'])->name('profil.update');
+    Route::get('/profil', [TenantProfileController::class, 'index'])->name('profil');
+    Route::put('/profil', [TenantProfileController::class, 'update'])->name('profil.update');
 });

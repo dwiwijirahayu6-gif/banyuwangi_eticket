@@ -24,13 +24,13 @@
                            class="px-3 py-1.5 rounded-lg transition {{ request()->routeIs('admin.tenants.index') || request()->routeIs('admin.tenants.edit') ? 'bg-zinc-100 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-white' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white' }}">
                             Daftar Destinasi &amp; Tenant
                         </a>
-                        <a href="{{ route('admin.tenants.create') }}" 
-                           class="px-3 py-1.5 rounded-lg transition {{ request()->routeIs('admin.tenants.create') ? 'bg-zinc-100 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-white' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white' }}">
-                            + Tambah Wisata
-                        </a>
                         <a href="{{ route('admin.gates.index') }}" 
                            class="px-3 py-1.5 rounded-lg transition {{ request()->routeIs('admin.gates.*') ? 'bg-zinc-100 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-white' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white' }}">
                             Gerbang Tiket
+                        </a>
+                        <a href="{{ route('admin.withdrawals.index') }}"
+                           class="px-3 py-1.5 rounded-lg transition {{ request()->routeIs('admin.withdrawals.*') ? 'bg-zinc-100 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-white' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white' }}">
+                            Pencairan Dana
                         </a>
                     </nav>
                 </div>
@@ -56,6 +56,12 @@
         </header>
 
         <main class="mx-auto w-full max-w-6xl flex-1 p-6">
+            @if (session('success'))
+                <div role="status" class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                    {{ session('success') }}
+                </div>
+            @endif
+
             {{ $slot }}
         </main>
     </div>

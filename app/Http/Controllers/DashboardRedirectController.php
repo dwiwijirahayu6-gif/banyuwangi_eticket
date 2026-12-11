@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Tenant;
-use App\Models\UserTenantRole;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -15,30 +13,44 @@ class DashboardRedirectController extends Controller
 
         // 1. Jika Super Admin, arahkan ke Admin Dashboard
         if ($user?->role === 'super_admin') {
-            return redirect()->route('admin.dashboard');
+            return $this->redirectWithFeedback($request, 'admin.dashboard');
         }
 
-        // 2. Jika Pengelola Destinasi (tenant_admin), cari tenant-nya
+        // 2. Tenant admin must only be sent to a tenant linked to their account.
         if ($user?->role === 'tenant_admin') {
-            $tenantRole = UserTenantRole::where('user_id', $user->id)->first();
+            $tenant = $user->tenant;
 
-            if ($tenantRole && $tenantRole->tenant) {
-                return redirect()->route('tenant.dashboard', ['tenant' => $tenantRole->tenant->code ?? $tenantRole->tenant->id]);
+            if ($tenant === null) {
+                $tenant = $user->tenantRoles()->with('tenant')->first()?->tenant;
             }
 
-            if ($user->tenant_id && $user->tenant) {
-                return redirect()->route('tenant.dashboard', ['tenant' => $user->tenant->code ?? $user->tenant->id]);
-            }
+            if ($tenant !== null) {
+                $destination = $tenant->destinations()->exists();
+                $route = $destination ? 'tenant.dashboard' : 'tenant.onboarding';
 
-            $firstTenant = Tenant::where('status', 'active')->first();
-            if ($firstTenant) {
-                $user->forceFill(['tenant_id' => $firstTenant->id])->save();
-
-                return redirect()->route('tenant.dashboard', ['tenant' => $firstTenant->code ?? $firstTenant->id]);
+                return $this->redirectWithFeedback($request, $route, [
+                    'tenant' => $tenant->code ?? $tenant->id,
+                ]);
             }
         }
 
-        // 3. Fallback jika tidak punya role khusus
-        return redirect('/');
+        // Customers stay on the public landing page, where login feedback is shown.
+        return $this->redirectWithFeedback($request, 'home');
+    }
+
+    /**
+     * Preserve one-time feedback through the role-based redirect.
+     *
+     * @param  array<string, int|string>  $parameters
+     */
+    private function redirectWithFeedback(Request $request, string $route, array $parameters = []): RedirectResponse
+    {
+        $redirect = redirect()->route($route, $parameters);
+
+        if ($request->session()->has('success')) {
+            $redirect->with('success', $request->session()->get('success'));
+        }
+
+        return $redirect;
     }
 }

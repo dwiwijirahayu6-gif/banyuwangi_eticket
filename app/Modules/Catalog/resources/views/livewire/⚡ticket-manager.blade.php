@@ -66,7 +66,7 @@ new class extends Component
 
         $tenant = Tenant::query()->findOrFail($this->tenantId);
 
-        abort_unless($tenant->isActive(), 403);
+        abort_unless($tenant->status !== 'suspended', 403);
 
         $isMember = UserTenantRole::query()
             ->where('user_id', $user->id)
@@ -129,7 +129,7 @@ new class extends Component
     private function ticketRules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:120'],
+            'name' => ['nullable', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:500'],
             'destinationId' => ['required', 'integer'],
             'category' => ['required', 'string', 'max:60'],
@@ -196,7 +196,7 @@ new class extends Component
                 $ticket->forceFill([
                     'tenant_id' => $this->tenantId,
                     'destination_id' => $destination->id,
-                    'name' => $data['name'],
+                    'name' => $data['name'] ?: $data['category'],
                     'category' => $data['category'],
                     'description' => $data['description'] ?: null,
                     'price' => $data['basePrice'],

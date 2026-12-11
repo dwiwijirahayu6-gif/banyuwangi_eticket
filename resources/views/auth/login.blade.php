@@ -16,7 +16,7 @@
             @csrf
 
             <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Email / Username</label>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Email</label>
                 <input type="email" name="email" value="{{ old('email') }}" required autofocus
                     class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
                     placeholder="nama@email.com">
@@ -47,6 +47,10 @@
         <div class="text-center mt-6 text-xs text-slate-500">
             Belum punya akun? 
             <a href="{{ route('register') }}" class="text-blue-600 font-semibold hover:underline">Daftar Sekarang</a>
+        </div>
+        <div class="mt-3 text-center text-xs text-slate-500">
+            Pengelola destinasi?
+            <a href="{{ route('register.tenant') }}" class="font-semibold text-blue-600 hover:underline">Daftar sebagai tenant</a>
         </div>
     </div>
 </div>

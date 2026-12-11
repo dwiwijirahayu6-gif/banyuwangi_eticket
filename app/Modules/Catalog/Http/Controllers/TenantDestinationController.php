@@ -3,7 +3,6 @@
 namespace App\Modules\Catalog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\Destination;
 use App\Models\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,17 +12,12 @@ use Illuminate\View\View;
 
 class TenantDestinationController extends Controller
 {
-    public function edit(Tenant $tenant): View
+    public function edit(Tenant $tenant): RedirectResponse|View
     {
         $destination = $tenant->destinations()->first();
 
         if (! $destination) {
-            $destination = Destination::create([
-                'tenant_id' => $tenant->id,
-                'name' => $tenant->display_name,
-                'slug' => Str::slug($tenant->name),
-                'operating_hours' => '08:00 - 16:00 WIB',
-            ]);
+            return redirect()->route('tenant.onboarding', ['tenant' => $tenant->code]);
         }
 
         return view('catalog::tenant.destination-profile', [

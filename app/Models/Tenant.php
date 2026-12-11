@@ -45,6 +45,35 @@ class Tenant extends Model
         return $this->status === 'active';
     }
 
+    /**
+     * @return array{label: string, notice: string, tone: string}
+     */
+    public function statusPresentation(): array
+    {
+        return match ($this->status) {
+            'active' => [
+                'label' => 'Aktif',
+                'notice' => 'Tenant Anda telah diaktifkan oleh Super Admin.',
+                'tone' => 'success',
+            ],
+            'inactive' => [
+                'label' => 'Menunggu Aktivasi',
+                'notice' => 'Tenant Anda masih menunggu aktivasi Super Admin.',
+                'tone' => 'warning',
+            ],
+            'suspended' => [
+                'label' => 'Ditangguhkan',
+                'notice' => 'Akses tenant ditangguhkan. Hubungi Super Admin untuk informasi lebih lanjut.',
+                'tone' => 'danger',
+            ],
+            default => [
+                'label' => 'Status Tidak Diketahui',
+                'notice' => 'Status tenant belum dapat ditampilkan.',
+                'tone' => 'neutral',
+            ],
+        };
+    }
+
     public function getDisplayNameAttribute(): string
     {
         return $this->attributes['display_name'] ?? $this->name;

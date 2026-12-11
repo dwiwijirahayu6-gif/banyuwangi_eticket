@@ -14,15 +14,7 @@
         <div>
             <h1 class="text-2xl font-bold text-zinc-900 dark:text-zinc-100">Daftar Destinasi &amp; Tenant</h1>
             <p class="text-sm text-zinc-500">Kelola seluruh mitra pengelola wisata, destinasi, akun admin tenant, dan status operasional.</p>
-        </div>
-        <div>
-            <a href="{{ route('admin.tenants.create') }}" 
-               class="inline-flex items-center px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm rounded-lg shadow-sm transition gap-2">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                </svg>
-                Tambah Destinasi Wisata
-            </a>
+            <p class="mt-1 text-sm text-zinc-500">Tenant mendaftarkan akun dan destinasi secara mandiri.</p>
         </div>
     </div>
 
