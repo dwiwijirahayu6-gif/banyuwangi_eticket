@@ -28,9 +28,13 @@
                            class="px-3 py-1.5 rounded-lg transition {{ request()->routeIs('admin.gates.*') ? 'bg-zinc-100 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-white' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white' }}">
                             Gerbang Tiket
                         </a>
-                        <a href="{{ route('admin.withdrawals.index') }}"
-                           class="px-3 py-1.5 rounded-lg transition {{ request()->routeIs('admin.withdrawals.*') ? 'bg-zinc-100 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-white' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white' }}">
-                            Pencairan Dana
+                        <a href="{{ route('admin.platform-commissions.index') }}"
+                           class="px-3 py-1.5 rounded-lg transition {{ request()->routeIs('admin.platform-commissions.*') ? 'bg-zinc-100 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-white' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white' }}">
+                            Komisi/Tagihan Platform
+                        </a>
+                        <a href="{{ route('admin.refunds.index') }}"
+                           class="px-3 py-1.5 rounded-lg transition {{ request()->routeIs('admin.refunds.*') ? 'bg-zinc-100 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-white' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white' }}">
+                            Refund
                         </a>
                     </nav>
                 </div>

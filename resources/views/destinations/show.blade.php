@@ -27,9 +27,19 @@
 
             <div class="space-y-1">
                 <label for="visit_date" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Tanggal Kunjungan</label>
-                <input type="date" id="visit_date" name="visit_date" required
-                       min="{{ $minDate }}" max="{{ $maxDate }}" value="{{ old('visit_date', $minDate) }}"
-                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                <select id="visit_date" name="visit_date" required
+                        class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                    <option value="">Pilih tanggal kunjungan</option>
+                    @foreach ($availableVisitSlots as $slot)
+                        <option value="{{ $slot->visit_date->toDateString() }}"
+                            @selected(old('visit_date') === $slot->visit_date->toDateString())>
+                            {{ $slot->visit_date->translatedFormat('l, d F Y') }} — sisa {{ number_format($slot->quota_remaining) }} tiket
+                        </option>
+                    @endforeach
+                </select>
+                @if ($availableVisitSlots->isEmpty())
+                    <p class="text-xs text-amber-700">Belum ada jadwal aktif dengan kuota tersedia.</p>
+                @endif
             </div>
 
             <div class="space-y-2">
@@ -37,7 +47,7 @@
                 @forelse ($destination->ticketTypes as $type)
                     <div class="flex items-center justify-between gap-4 border border-slate-200 rounded-xl px-4 py-3">
                         <div>
-                            <p class="text-sm font-medium">{{ $type->name }}</p>
+                            <p class="text-sm font-medium">{{ $type->category }}</p>
                             <p class="text-xs text-slate-500">Rp {{ number_format((float) $type->price, 0, ',', '.') }} / tiket</p>
                         </div>
                         <input type="number" name="quantities[{{ $type->id }}]" min="0" max="{{ $maxTickets }}"
@@ -64,7 +74,7 @@
                     <p class="text-xs text-slate-500">Total pembayaran</p>
                     <p class="text-xl font-extrabold text-slate-900" id="total">Rp 0</p>
                 </div>
-                <button type="submit" @disabled($destination->ticketTypes->isEmpty())
+                <button type="submit" @disabled($destination->ticketTypes->isEmpty() || $availableVisitSlots->isEmpty())
                         class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold px-6 py-2.5 rounded-xl shadow-md transition">
                     Lanjut ke Pembayaran
                 </button>

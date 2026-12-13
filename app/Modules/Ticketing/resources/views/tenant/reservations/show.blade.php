@@ -59,6 +59,79 @@
             </div>
         </div>
 
+        @if ($canManuallyConfirmPayment)
+            <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 space-y-3">
+                <h3 class="text-sm font-bold text-amber-900">Konfirmasi Pembayaran QRIS Statis</h3>
+                <p class="text-sm text-amber-800">
+                    Periksa mutasi rekening atau aplikasi merchant terlebih dahulu. Konfirmasi hanya jika dana sebesar
+                    <strong>Rp {{ number_format((float) $booking->total_amount, 0, ',', '.') }}</strong>
+                    benar-benar sudah diterima. Setelah dikonfirmasi, tiket langsung diterbitkan.
+                </p>
+                <form method="POST"
+                      action="{{ route('tenant.reservasi.confirm-payment', ['tenant' => $tenant->code, 'booking' => $booking->booking_code]) }}"
+                      onsubmit="return confirm('Pastikan dana pembayaran sudah masuk sebelum mengonfirmasi. Lanjutkan?')">
+                    @csrf
+                    <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
+                        Konfirmasi Dana Diterima
+                    </button>
+                </form>
+            </div>
+        @endif
+
+        @if ($refundRequest)
+            <section class="space-y-4 rounded-2xl border {{ $refundRequest->status === 'pending' ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50' }} p-5">
+                <div>
+                    <h3 class="text-sm font-bold {{ $refundRequest->status === 'pending' ? 'text-amber-900' : 'text-emerald-900' }}">Permintaan Pengembalian Dana</h3>
+                    <p class="mt-1 text-sm {{ $refundRequest->status === 'pending' ? 'text-amber-800' : 'text-emerald-800' }}">
+                        {{ $refundRequest->status === 'pending' ? 'Transfer dana sesuai tujuan berikut, lalu catat referensi transfer.' : 'Refund sudah ditandai selesai.' }}
+                        Jumlah: <strong>Rp {{ number_format((float) $refundRequest->refund_amount, 0, ',', '.') }}</strong>.
+                    </p>
+                </div>
+
+                <dl class="grid gap-3 text-sm sm:grid-cols-3">
+                    <div>
+                        <dt class="text-slate-500">Metode</dt>
+                        <dd class="font-semibold text-slate-900">{{ $refundRequest->method === 'bank_transfer' ? 'Transfer bank' : 'E-wallet' }} · {{ $refundRequest->provider }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-slate-500">Nama penerima</dt>
+                        <dd class="font-semibold text-slate-900">{{ $refundRequest->status === 'pending' ? $refundRequest->account_holder : 'Disembunyikan setelah diproses' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-slate-500">Rekening / akun tujuan</dt>
+                        <dd class="font-mono font-semibold text-slate-900">{{ $refundRequest->status === 'pending' ? $refundRequest->account_identifier : $refundRequest->maskedAccountIdentifier() }}</dd>
+                    </div>
+                </dl>
+
+                @if ($refundRequest->status === 'pending')
+                    <form method="POST"
+                        action="{{ route('tenant.reservasi.refund.process', ['tenant' => $tenant->code, 'booking' => $booking->booking_code]) }}"
+                        class="flex flex-col gap-3 sm:flex-row sm:items-end"
+                        onsubmit="return confirm('Pastikan dana refund sudah ditransfer sebelum menyelesaikan permintaan ini.')">
+                        @csrf
+                        <div class="min-w-0 flex-1">
+                            <label for="refund_transfer_reference" class="mb-1 block text-sm font-medium text-amber-900">Referensi transfer</label>
+                            <input id="refund_transfer_reference" name="transfer_reference" type="text" maxlength="150" required
+                                class="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm"
+                                placeholder="Nomor referensi / bukti transfer">
+                            @error('transfer_reference')
+                                <span class="mt-1 block text-sm text-red-700">{{ $message }}</span>
+                            @enderror
+                        </div>
+                        <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                            Tandai refund selesai
+                        </button>
+                    </form>
+                @else
+                    <p class="text-sm text-emerald-800">
+                        Referensi transfer: <span class="font-mono font-semibold">{{ $refundRequest->transfer_reference ?: '-' }}</span>
+                        · Diproses {{ $refundRequest->processed_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i') ?? '-' }} WIB
+                        oleh {{ $refundRequest->processedBy?->name ?? 'akun yang sudah dihapus' }}.
+                    </p>
+                @endif
+            </section>
+        @endif
+
         {{-- Item Tiket Milik Tenant Ini --}}
         <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
             <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3">Item Tiket Destinasi Anda</h3>
@@ -77,7 +150,7 @@
                         @foreach ($booking->items as $item)
                             <tr>
                                 <td class="py-3 font-semibold text-slate-900">
-                                    {{ $item->ticketType->name ?? 'Tiket Masuk' }}
+                                    {{ $item->ticketType->category ?? 'Tiket Masuk' }}
                                     <div class="text-[11px] text-slate-400 font-normal">Kategori: {{ $item->ticketType->category ?? '-' }}</div>
                                 </td>
                                 <td class="py-3 text-right text-slate-600">
@@ -119,7 +192,7 @@
                         <div class="rounded-xl border border-slate-200 p-4 bg-slate-50/50 flex items-center justify-between gap-4">
                             <div>
                                 <span class="font-mono font-bold text-xs text-slate-900">{{ $ticket->ticket_code }}</span>
-                                <p class="text-xs text-slate-600 mt-0.5">{{ $ticket->bookingItem->ticketType->name ?? 'Tiket' }}</p>
+                                <p class="text-xs text-slate-600 mt-0.5">{{ $ticket->bookingItem->ticketType->category ?? 'Tiket' }}</p>
                                 <p class="text-[11px] text-slate-400">Tanggal Kunjungan: {{ $ticket->visit_date ? $ticket->visit_date->format('d/m/Y') : '-' }}</p>
                             </div>
 

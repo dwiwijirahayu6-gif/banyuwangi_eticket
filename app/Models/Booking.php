@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -9,6 +10,8 @@ use Illuminate\Support\Carbon;
 
 class Booking extends Model
 {
+    use HasFactory;
+
     public const STATUS_LABELS = [
         'pending_payment' => 'Menunggu Pembayaran',
         'paid' => 'Lunas',
@@ -44,6 +47,11 @@ class Booking extends Model
     public function payment(): HasOne
     {
         return $this->hasOne(Payment::class);
+    }
+
+    public function refundRequest(): HasOne
+    {
+        return $this->hasOne(RefundRequest::class);
     }
 
     public function statusLabel(): string

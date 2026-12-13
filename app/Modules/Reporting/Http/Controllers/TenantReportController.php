@@ -20,9 +20,10 @@ class TenantReportController extends Controller
     public function index(Request $request, Tenant $tenant): View
     {
         $destination = $tenant->destinations()->first();
-        $period = $request->get('period', 'this_month');
-        $fromDate = $request->get('from_date');
-        $toDate = $request->get('to_date');
+        $filters = $this->validatedFilters($request);
+        $period = $filters['period'];
+        $fromDate = $filters['from_date'];
+        $toDate = $filters['to_date'];
 
         $report = $this->reportService->getReport($tenant->id, $period, $fromDate, $toDate);
 
@@ -39,9 +40,10 @@ class TenantReportController extends Controller
     public function exportPdf(Request $request, Tenant $tenant): StreamedResponse
     {
         $destination = $tenant->destinations()->first();
-        $period = $request->get('period', 'this_month');
-        $fromDate = $request->get('from_date');
-        $toDate = $request->get('to_date');
+        $filters = $this->validatedFilters($request);
+        $period = $filters['period'];
+        $fromDate = $filters['from_date'];
+        $toDate = $filters['to_date'];
 
         $report = $this->reportService->getReport($tenant->id, $period, $fromDate, $toDate);
 
@@ -51,12 +53,38 @@ class TenantReportController extends Controller
     public function exportExcel(Request $request, Tenant $tenant): StreamedResponse
     {
         $destination = $tenant->destinations()->first();
-        $period = $request->get('period', 'this_month');
-        $fromDate = $request->get('from_date');
-        $toDate = $request->get('to_date');
+        $filters = $this->validatedFilters($request);
+        $period = $filters['period'];
+        $fromDate = $filters['from_date'];
+        $toDate = $filters['to_date'];
 
         $report = $this->reportService->getReport($tenant->id, $period, $fromDate, $toDate);
 
         return $this->exportService->exportExcel($tenant, $destination, $report);
+    }
+
+    /**
+     * @return array{period: string, from_date: ?string, to_date: ?string}
+     */
+    private function validatedFilters(Request $request): array
+    {
+        $validated = $request->validate([
+            'period' => ['nullable', 'in:today,this_week,this_month,custom'],
+            'from_date' => ['nullable', 'required_if:period,custom', 'date_format:Y-m-d'],
+            'to_date' => ['nullable', 'required_if:period,custom', 'date_format:Y-m-d', 'after_or_equal:from_date'],
+        ], [
+            'period.in' => 'Periode laporan tidak valid.',
+            'from_date.required_if' => 'Tanggal awal wajib diisi untuk rentang kustom.',
+            'from_date.date_format' => 'Format tanggal awal tidak valid.',
+            'to_date.required_if' => 'Tanggal akhir wajib diisi untuk rentang kustom.',
+            'to_date.date_format' => 'Format tanggal akhir tidak valid.',
+            'to_date.after_or_equal' => 'Tanggal akhir tidak boleh sebelum tanggal awal.',
+        ]);
+
+        return [
+            'period' => $validated['period'] ?? 'this_month',
+            'from_date' => $validated['from_date'] ?? null,
+            'to_date' => $validated['to_date'] ?? null,
+        ];
     }
 }

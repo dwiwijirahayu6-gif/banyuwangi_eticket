@@ -61,4 +61,13 @@ class LoginTest extends TestCase
             ->assertOk()
             ->assertSee('Surel atau kata sandi tidak sesuai.');
     }
+
+    public function test_login_page_has_a_password_visibility_toggle(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('id="login-password" type="password"', false)
+            ->assertSee('id="toggle-login-password"', false)
+            ->assertSee('Tampilkan', false);
+    }
 }

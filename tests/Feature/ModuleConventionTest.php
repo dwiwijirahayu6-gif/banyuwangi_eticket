@@ -36,7 +36,7 @@ class ModuleConventionTest extends TestCase
     private function tenantWithMember(User $user): Tenant
     {
         $tenant = Tenant::factory()->create();
-        UserTenantRole::create(['user_id' => $user->id, 'tenant_id' => $tenant->id, 'role' => 'operator']);
+        UserTenantRole::create(['user_id' => $user->id, 'tenant_id' => $tenant->id, 'role' => 'tenant_admin']);
 
         return $tenant;
     }

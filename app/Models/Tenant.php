@@ -40,6 +40,16 @@ class Tenant extends Model
         return $this->hasMany(VisitSlot::class);
     }
 
+    public function paymentSetting(): HasOne
+    {
+        return $this->hasOne(TenantPaymentSetting::class);
+    }
+
+    public function platformCommissions(): HasMany
+    {
+        return $this->hasMany(PlatformCommission::class);
+    }
+
     public function isActive(): bool
     {
         return $this->status === 'active';

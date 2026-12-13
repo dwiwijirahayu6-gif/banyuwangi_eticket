@@ -2,7 +2,7 @@
     <div class="mb-6 flex items-center justify-between">
         <div>
             <h1 class="text-2xl font-bold tracking-tight">Kelola Tiket Wisata</h1>
-            <p class="text-sm text-zinc-500">Atur jenis tiket, harga, ketersediaan cepat, kuota, dan foto atraksi destinasi Anda.</p>
+            <p class="text-sm text-zinc-500">Atur kategori tiket, harga, ketersediaan, dan foto atraksi destinasi Anda.</p>
         </div>
     </div>
 

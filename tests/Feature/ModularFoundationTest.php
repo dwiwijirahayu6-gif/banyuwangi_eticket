@@ -49,7 +49,7 @@ class ModularFoundationTest extends TestCase
     private function tenantWithMember(User $user, string $status = 'active'): Tenant
     {
         $tenant = Tenant::factory()->create(['status' => $status]);
-        UserTenantRole::create(['user_id' => $user->id, 'tenant_id' => $tenant->id, 'role' => 'operator']);
+        UserTenantRole::create(['user_id' => $user->id, 'tenant_id' => $tenant->id, 'role' => 'tenant_admin']);
 
         return $tenant;
     }

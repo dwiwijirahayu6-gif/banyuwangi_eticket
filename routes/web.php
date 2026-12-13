@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Auth\NewPasswordController;
+use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\TenantRegistrationController;
 use App\Http\Controllers\BookingController;
@@ -34,11 +36,15 @@ Route::post('/destinasi/{destination:slug}/checkout', [CheckoutController::class
 
 // Pembayaran
 Route::get('/pesanan/{booking:booking_code}/bayar', [PaymentController::class, 'show'])->name('payment.show');
+Route::get('/pesanan/{booking:booking_code}/qris/image', [PaymentController::class, 'qrisImage'])->name('payment.qris.image');
+Route::get('/pesanan/{booking:booking_code}/qris/download', [PaymentController::class, 'downloadQris'])->name('payment.qris.download');
 Route::post('/pesanan/{booking:booking_code}/bayar/simulasi', [PaymentController::class, 'simulate'])->name('payment.simulate');
 
 // Cek pesanan & pembatalan tiket
 Route::get('/pembatalan', [BookingController::class, 'lookupForm'])->name('bookings.lookup');
 Route::post('/pembatalan', [BookingController::class, 'lookup'])->middleware('throttle:10,1')->name('bookings.lookup.submit');
+Route::get('/pesanan/{booking:booking_code}/e-tiket/pdf', [BookingController::class, 'downloadTicketsPdf'])
+    ->name('bookings.tickets.pdf');
 Route::get('/pesanan/{booking:booking_code}', [BookingController::class, 'show'])->name('bookings.show');
 Route::post('/pesanan/{booking:booking_code}/batal', [BookingController::class, 'cancel'])->name('bookings.cancel');
 
@@ -49,6 +55,17 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', function () {
         return view('auth.login');
     })->name('login');
+
+    Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])
+        ->name('password.request');
+    Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('password.email');
+    Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])
+        ->name('password.reset');
+    Route::post('/reset-password', [NewPasswordController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('password.store');
 
     Route::post('/login', function (Request $request) {
         $credentials = $request->validate([

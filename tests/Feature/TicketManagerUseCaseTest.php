@@ -8,13 +8,11 @@ use App\Models\TicketType;
 use App\Models\User;
 use App\Models\UserTenantRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * UC-13 Kelola Tiket & Stok (foto WebP <= 2 MB, validasi per kolom, ubah, soft delete, cari/saring)
+ * UC-13 Kelola Tiket (kategori, harga, validasi per kolom, ubah, soft delete, cari/saring)
  * dan UC-14 Tandai Tiket Habis (sakelar satu ketukan).
  */
 class TicketManagerUseCaseTest extends TestCase
@@ -33,7 +31,7 @@ class TicketManagerUseCaseTest extends TestCase
         UserTenantRole::create([
             'user_id' => $user->id,
             'tenant_id' => $tenant->id,
-            'role' => 'operator',
+            'role' => 'tenant_admin',
         ]);
         $dest = Destination::create([
             'tenant_id' => $tenant->id,
@@ -45,50 +43,42 @@ class TicketManagerUseCaseTest extends TestCase
         return [$tenant, $user, $dest];
     }
 
-    public function test_photo_is_compressed_to_webp_and_description_is_saved(): void
+    public function test_ticket_details_can_be_saved_without_a_ticket_photo_upload(): void
     {
-        Storage::fake('public');
         [$tenant, $user, $dest] = $this->tenantWithMember();
 
         Livewire::actingAs($user)
             ->test('catalog::ticket-manager', ['tenantId' => $tenant->id])
-            ->set('name', 'Tiket Masuk Savana Bekol')
+            ->assertDontSee('Foto Tiket/Atraksi')
+            ->assertDontSee('type="file"', false)
             ->set('description', 'Tiket masuk area savana dan pantai bama')
-            ->set('destinationId', $dest->id)
             ->set('category', 'Tiket Masuk')
             ->set('basePrice', 30000)
             ->set('prepMinutes', 5)
-            ->set('stockQty', 200)
-            ->set('photo', UploadedFile::fake()->image('baluran.jpg', 1600, 1200))
             ->call('createTicket')
             ->assertHasNoErrors();
 
-        $ticket = TicketType::withoutGlobalScope('tenant')->where('name', 'Tiket Masuk Savana Bekol')->firstOrFail();
+        $ticket = TicketType::withoutGlobalScope('tenant')
+            ->where('tenant_id', $tenant->id)
+            ->where('description', 'Tiket masuk area savana dan pantai bama')
+            ->firstOrFail();
+        $this->assertSame('Tiket Masuk', $ticket->name);
         $this->assertSame('Tiket masuk area savana dan pantai bama', $ticket->description);
         $this->assertSame(5, $ticket->prep_minutes);
-        $this->assertStringEndsWith('.webp', $ticket->photo_path);
-
-        Storage::disk('public')->assertExists($ticket->photo_path);
-        $this->assertSame('image/webp', mime_content_type(Storage::disk('public')->path($ticket->photo_path)));
-
-        [$width] = getimagesize(Storage::disk('public')->path($ticket->photo_path));
-        $this->assertSame(800, $width, 'Sisi terpanjang diperkecil ke 800 px');
+        $this->assertNull($ticket->photo_path);
     }
 
     public function test_validation_errors_are_per_field_and_input_is_kept(): void
     {
-        Storage::fake('public');
         [$tenant, $user] = $this->tenantWithMember();
 
         Livewire::actingAs($user)
             ->test('catalog::ticket-manager', ['tenantId' => $tenant->id])
-            ->set('name', 'Tiket Snorkeling')
-            ->set('destinationId', null)
+            ->set('category', '')
             ->set('basePrice', 0)
-            ->set('photo', UploadedFile::fake()->create('besar.jpg', 3000, 'image/jpeg'))
             ->call('createTicket')
-            ->assertHasErrors(['basePrice' => 'min', 'destinationId' => 'required', 'photo'])
-            ->assertSet('name', 'Tiket Snorkeling');
+            ->assertHasErrors(['basePrice' => 'min', 'category' => 'required'])
+            ->assertSet('category', '');
     }
 
     public function test_edit_updates_ticket_and_delete_is_soft(): void
@@ -103,18 +93,22 @@ class TicketManagerUseCaseTest extends TestCase
             'stock_qty' => 50,
             'prep_minutes' => 2,
             'is_available' => true,
+            'photo_path' => 'tenant-tickets/legacy-ticket-photo.webp',
         ]);
 
         Livewire::actingAs($user)
             ->test('catalog::ticket-manager', ['tenantId' => $tenant->id])
             ->call('edit', $ticket->id)
-            ->assertSet('name', 'Tiket Parkir Mobil')
+            ->assertSet('category', 'Parkir & Fasilitas')
             ->set('basePrice', 15000)
             ->call('updateTicket')
             ->assertHasNoErrors()
             ->call('deleteTicket', $ticket->id);
 
-        $this->assertSame(15000, (int) TicketType::withTrashed()->withoutGlobalScope('tenant')->find($ticket->id)->price);
+        $updatedTicket = TicketType::withTrashed()->withoutGlobalScope('tenant')->find($ticket->id);
+        $this->assertSame(15000, (int) $updatedTicket->price);
+        $this->assertSame('Parkir & Fasilitas', $updatedTicket->name);
+        $this->assertSame('tenant-tickets/legacy-ticket-photo.webp', $updatedTicket->photo_path);
         $this->assertSoftDeleted('ticket_types', ['id' => $ticket->id]);
     }
 
@@ -142,8 +136,8 @@ class TicketManagerUseCaseTest extends TestCase
 
         $component = Livewire::actingAs($user)
             ->test('catalog::ticket-manager', ['tenantId' => $tenant->id])
-            ->set('search', 'Domestik')->assertSee('Tiket Masuk Domestik')->assertDontSee('Parkir Bus')
-            ->set('search', '')->set('filterCategory', 'Parkir & Fasilitas')->assertSee('Parkir Bus')->assertDontSee('Tiket Masuk Domestik')
+            ->set('search', 'Tiket Masuk')->assertSee('Rp 25.000')->assertDontSee('Rp 20.000')
+            ->set('search', '')->set('filterCategory', 'Parkir & Fasilitas')->assertSee('Rp 20.000')->assertDontSee('Rp 25.000')
             ->set('filterCategory', null)
             ->call('toggle', $reguler->id);
 

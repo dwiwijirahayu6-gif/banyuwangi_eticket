@@ -48,7 +48,7 @@ class ReportExportService
             fputcsv($handle, ['Total Pendapatan Kotor', 'Rp '.number_format($report['gross_revenue'], 0, ',', '.')]);
             fputcsv($handle, ['Komisi Platform', 'Rp '.number_format($report['platform_commission'], 0, ',', '.')]);
             fputcsv($handle, ['Pendapatan Bersih Tenant', 'Rp '.number_format($report['net_revenue'], 0, ',', '.')]);
-            fputcsv($handle, ['Saldo Tersedia', 'Rp '.number_format($report['available_balance'], 0, ',', '.')]);
+            fputcsv($handle, ['Komisi Belum Disetor', 'Rp '.number_format($report['commission_due'], 0, ',', '.')]);
             fputcsv($handle, []);
 
             // Rincian harian
@@ -115,7 +115,7 @@ class ReportExportService
         $lines[] = '  - Pendapatan Kotor  : Rp '.number_format($report['gross_revenue'], 0, ',', '.');
         $lines[] = '  - Komisi Platform   : Rp '.number_format($report['platform_commission'], 0, ',', '.');
         $lines[] = '  - Pendapatan Bersih : Rp '.number_format($report['net_revenue'], 0, ',', '.');
-        $lines[] = '  - Saldo Tersedia    : Rp '.number_format($report['available_balance'], 0, ',', '.');
+        $lines[] = '  - Komisi Belum Disetor: Rp '.number_format($report['commission_due'], 0, ',', '.');
         $lines[] = '------------------------------------------------------------';
         $lines[] = 'RINCIAN TRANSAKSI HARIAN:';
         $lines[] = sprintf('%-12s | %-7s | %-7s | %-15s | %-15s', 'Tanggal', 'Tiket', 'Tamu', 'Kotor (Rp)', 'Bersih (Rp)');
@@ -151,10 +151,10 @@ class ReportExportService
 
         // Objek PDF standar
         $objects = [];
-        $objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
-        $objects[2] = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
-        $objects[3] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>";
-        $objects[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>";
+        $objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+        $objects[2] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
+        $objects[3] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>';
+        $objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>';
         $objects[5] = "<< /Length {$streamLen} >>\nstream\n{$stream}endstream";
 
         $output = "%PDF-1.4\n";

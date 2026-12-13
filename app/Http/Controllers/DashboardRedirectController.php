@@ -34,6 +34,20 @@ class DashboardRedirectController extends Controller
             }
         }
 
+        $tenant = $user?->tenantRoles()
+            ->with('tenant')
+            ->whereHas('tenant', fn ($query) => $query->whereIn('status', ['active', 'inactive']))
+            ->orderBy('tenant_id')
+            ->orderBy('id')
+            ->first()
+            ?->tenant;
+
+        if ($tenant !== null) {
+            return $this->redirectWithFeedback($request, 'tenant.dashboard', [
+                'tenant' => $tenant->code ?? $tenant->id,
+            ]);
+        }
+
         // Customers stay on the public landing page, where login feedback is shown.
         return $this->redirectWithFeedback($request, 'home');
     }

@@ -21,7 +21,10 @@ class TenantWithdrawalController extends Controller
     {
         $balanceInfo = $this->ledgerService->getBalanceInfo($tenant->id);
 
-        $bankAccounts = TenantBankAccount::where('tenant_id', $tenant->id)->get();
+        $bankAccounts = TenantBankAccount::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'verified')
+            ->get();
 
         $withdrawals = Withdrawal::where('tenant_id', $tenant->id)
             ->latest('id')
@@ -55,11 +58,12 @@ class TenantWithdrawalController extends Controller
         ]);
 
         $bankAccount = TenantBankAccount::where('tenant_id', $tenant->id)
+            ->where('status', 'verified')
             ->whereKey($data['bank_account_id'])
             ->first();
 
         if (! $bankAccount) {
-            return back()->withInput()->with('error', 'Rekening bank tidak ditemukan atau bukan milik tenant ini.');
+            return back()->withInput()->with('error', 'Rekening bank tidak ditemukan, belum terverifikasi, atau bukan milik tenant ini.');
         }
 
         try {

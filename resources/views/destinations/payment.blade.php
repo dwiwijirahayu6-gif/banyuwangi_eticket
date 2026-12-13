@@ -38,7 +38,7 @@
             <p class="text-slate-500">Kunjungan: {{ $booking->visit_date->locale('id')->translatedFormat('l, d F Y') }}</p>
             @foreach ($booking->items as $item)
                 <div class="flex justify-between">
-                    <span>{{ $item->ticketType->destination->name }} &ndash; {{ $item->ticketType->name }} &times; {{ $item->quantity }}</span>
+                    <span>{{ $item->ticketType->destination->name }} &ndash; {{ $item->ticketType->category }} &times; {{ $item->quantity }}</span>
                     <span class="font-medium">Rp {{ number_format((float) $item->subtotal, 0, ',', '.') }}</span>
                 </div>
             @endforeach

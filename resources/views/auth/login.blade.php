@@ -24,9 +24,15 @@
 
             <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
-                <input type="password" name="password" required
-                    class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-                    placeholder="••••••••">
+                <div class="relative">
+                    <input id="login-password" type="password" name="password" autocomplete="current-password" required
+                        class="w-full px-4 py-2.5 pr-20 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
+                        placeholder="••••••••">
+                    <button id="toggle-login-password" type="button" aria-controls="login-password" aria-pressed="false"
+                        class="absolute inset-y-0 right-3 text-xs font-semibold text-blue-600 hover:text-blue-800">
+                        Tampilkan
+                    </button>
+                </div>
             </div>
 
             <div class="flex items-center justify-between text-xs">
@@ -34,7 +40,7 @@
                     <input type="checkbox" name="remember" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
                     <span class="ml-2">Ingat Saya</span>
                 </label>
-                <a href="#" class="text-blue-600 hover:underline">Lupa Password?</a>
+                <a href="{{ route('password.request') }}" class="text-blue-600 hover:underline">Lupa Password?</a>
             </div>
 
             <button type="submit"
@@ -55,3 +61,21 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+    <script>
+        const loginPassword = document.getElementById('login-password');
+        const toggleLoginPassword = document.getElementById('toggle-login-password');
+
+        if (loginPassword && toggleLoginPassword) {
+            toggleLoginPassword.addEventListener('click', () => {
+                const isVisible = loginPassword.type === 'text';
+
+                loginPassword.type = isVisible ? 'password' : 'text';
+                toggleLoginPassword.textContent = isVisible ? 'Tampilkan' : 'Sembunyikan';
+                toggleLoginPassword.setAttribute('aria-pressed', String(!isVisible));
+                toggleLoginPassword.setAttribute('aria-label', isVisible ? 'Tampilkan password' : 'Sembunyikan password');
+            });
+        }
+    </script>
+@endpush

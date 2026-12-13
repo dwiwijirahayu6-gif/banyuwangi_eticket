@@ -14,40 +14,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col justify-between">
 
-    <!-- 1. NAVBAR / HEADER -->
-    <header class="bg-slate-900/90 backdrop-blur-md text-white sticky top-0 z-50 border-b border-slate-800">
-        <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
-            <!-- Logo Brand -->
-            <a href="/" class="flex items-center gap-1 text-xl font-extrabold tracking-tight">
-                <span class="text-white">bwi</span><span class="text-blue-500">healing</span><span class="text-white">.id</span>
-            </a>
-            
-            <!-- Menu Navigasi -->
-            <nav class="hidden md:flex items-center space-x-8 text-sm font-medium">
-                <a href="/" class="text-blue-400 font-semibold transition">Beranda</a>
-                <a href="#katalog" class="text-slate-300 hover:text-white transition">Destinasi Wisata</a>
-             <a href="{{ route('tickets.info') }}" class="text-slate-300 hover:text-white transition">Informasi Tiket</a>
-                <a href="{{ route('bookings.lookup') }}" class="text-slate-300 hover:text-white transition">Pembatalan Tiket</a>
-            </nav>
-
-            <!-- Tombol Login/Aksi -->
-            <div class="flex items-center gap-3">
-                @auth
-                <span class="text-sm text-white">Halo, {{ auth()->user()->name }}</span>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-4 py-2 rounded-full transition">
-                        Keluar
-                    </button>
-                </form>
-                @else
-                <a href="/login" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-sm transition">
-                    Login/Daftar
-                </a>
-                @endauth
-            </div>
-        </div>
-    </header>
+    <x-public-navigation />
 
     @if (session('success'))
     <div class="max-w-7xl mx-auto w-full px-6 pt-5">

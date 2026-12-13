@@ -45,7 +45,7 @@ class TenantSelfRegistrationTest extends TestCase
         $this->assertDatabaseHas('user_tenant_roles', [
             'user_id' => $user->id,
             'tenant_id' => $tenant->id,
-            'role' => 'owner',
+            'role' => 'tenant_admin',
         ]);
 
         $this->get(route('dashboard'))
@@ -257,7 +257,7 @@ class TenantSelfRegistrationTest extends TestCase
         UserTenantRole::create([
             'user_id' => $userB->id,
             'tenant_id' => $tenantB->id,
-            'role' => 'owner',
+            'role' => 'tenant_admin',
         ]);
         $destinationB = Destination::create([
             'tenant_id' => $tenantB->id,

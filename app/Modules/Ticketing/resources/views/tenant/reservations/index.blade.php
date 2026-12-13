@@ -120,7 +120,7 @@
                                         <div class="space-y-0.5">
                                             @foreach ($booking->items as $item)
                                                 <div class="text-xs text-slate-700">
-                                                    <span class="font-bold">{{ $item->quantity }}x</span> {{ $item->ticketType->name ?? 'Tiket' }}
+                                                    <span class="font-bold">{{ $item->quantity }}x</span> {{ $item->ticketType->category ?? 'Tiket' }}
                                                 </div>
                                             @endforeach
                                         </div>

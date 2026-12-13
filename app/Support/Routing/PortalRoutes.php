@@ -27,7 +27,7 @@ final class PortalRoutes
     }
 
     /**
-     * Portal operator/pengelola wisata (internal).
+     * Portal Admin Tenant (internal).
      */
     public static function tenant(Closure|string $routes): void
     {

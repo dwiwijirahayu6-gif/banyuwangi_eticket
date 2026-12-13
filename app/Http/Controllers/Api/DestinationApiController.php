@@ -71,8 +71,7 @@ class DestinationApiController extends Controller
 
         $types = $destination->ticketTypes()
             ->where('is_available', true)
-            ->where('stock_qty', '>', 0)
-            ->get(['id', 'name', 'category', 'description', 'price']);
+            ->get(['id', 'category as name', 'category', 'description', 'price']);
 
         return response()->json([
             'success' => true,

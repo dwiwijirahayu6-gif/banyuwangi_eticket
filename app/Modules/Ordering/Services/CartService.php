@@ -3,9 +3,7 @@
 namespace App\Modules\Ordering\Services;
 
 use App\Models\CustomerSession;
-use App\Models\Tenant;
 use App\Models\TicketType;
-use App\Models\VisitSlot;
 use App\Modules\Ordering\Data\CartLine;
 use App\Modules\Ordering\Data\CartView;
 use App\Modules\Ordering\Exceptions\CartException;
@@ -14,8 +12,11 @@ use Illuminate\Support\Facades\Redis;
 final class CartService
 {
     private const KEY_PREFIX = 'cart:';
+
     private const MAX_QTY_PER_LINE = 10;
+
     private const MAX_LINES = 20;
+
     private const FALLBACK_TTL_SECONDS = 14400; // 4 jam
 
     /**
@@ -54,7 +55,7 @@ final class CartService
             'note' => $note,
             'price_at_add' => (int) $ticketType->price,
             'destination_name' => (string) $ticketType->tenant->display_name,
-            'ticket_type_name' => (string) $ticketType->name,
+            'ticket_type_name' => (string) $ticketType->category,
         ];
 
         $this->persist($session, $items);
@@ -154,7 +155,7 @@ final class CartService
             ticketTypeId: (int) $item['ticket_type_id'],
             tenantId: (int) $item['tenant_id'],
             destinationName: $ticketType?->tenant->display_name ?? (string) $item['destination_name'],
-            ticketTypeName: $ticketType?->name ?? (string) $item['ticket_type_name'],
+            ticketTypeName: $ticketType?->category ?? (string) $item['ticket_type_name'],
             visitDate: (string) $item['visit_date'],
             quantity: $quantity,
             unitPrice: $unitPrice,

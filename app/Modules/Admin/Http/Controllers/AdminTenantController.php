@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\CommissionScheme;
 use App\Models\Destination;
 use App\Models\Tenant;
-use App\Models\TenantBankAccount;
 use App\Models\UserTenantRole;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -58,6 +57,10 @@ final class AdminTenantController extends Controller
         $tenant->load('destination');
         $members = UserTenantRole::with('user')->where('tenant_id', $tenant->id)->get();
         $adminUsers = $tenant->users()->where('role', 'tenant_admin')->get();
+        $adminUsers = $adminUsers
+            ->merge($members->pluck('user')->filter())
+            ->unique('id')
+            ->values();
 
         $commissions = CommissionScheme::query()
             ->where('tenant_id', $tenant->id)
@@ -66,12 +69,7 @@ final class AdminTenantController extends Controller
 
         $activeCommission = $commissions->whereNull('valid_to')->first();
 
-        $bankAccounts = TenantBankAccount::query()
-            ->where('tenant_id', $tenant->id)
-            ->orderByDesc('is_primary')
-            ->get();
-
-        return view('admin::tenants.edit', compact('tenant', 'members', 'adminUsers', 'commissions', 'activeCommission', 'bankAccounts'));
+        return view('admin::tenants.edit', compact('tenant', 'adminUsers', 'commissions', 'activeCommission'));
     }
 
     public function update(Request $request, Tenant $tenant): RedirectResponse

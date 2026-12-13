@@ -57,7 +57,7 @@ class TenantTicketValidationController extends Controller
             return redirect()->route('tenant.validasi-tiket', [
                 'tenant' => $tenant->code,
                 'code' => $data['search_code'] ?? $ticket->ticket_code,
-            ])->with('success', "Tiket {$ticket->ticket_code} ({$ticket->bookingItem->ticketType->name}) berhasil diverifikasi masuk!");
+            ])->with('success', "Tiket {$ticket->ticket_code} ({$ticket->bookingItem->ticketType->category}) berhasil diverifikasi masuk!");
         } catch (DomainException $e) {
             return redirect()->route('tenant.validasi-tiket', [
                 'tenant' => $tenant->code,

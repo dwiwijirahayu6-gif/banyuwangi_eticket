@@ -159,63 +159,50 @@
 
                 <div class="divide-y divide-zinc-200 dark:divide-zinc-800 mb-5">
                     @forelse($adminUsers as $user)
-                        <div class="py-3 flex items-center justify-between">
-                            <div>
-                                <p class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{{ $user->name }}</p>
-                                <p class="text-xs font-mono text-zinc-500">{{ $user->email }}</p>
+                        <div class="space-y-3 py-3">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{{ $user->name }}</p>
+                                    <p class="text-xs font-mono text-zinc-500">{{ $user->email }}</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 uppercase">
+                                        Admin Tenant
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded text-[11px] font-semibold {{ $user->status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-zinc-100 text-zinc-600' }}">
+                                        {{ strtoupper($user->status) }}
+                                    </span>
+                                </div>
                             </div>
-                            <div class="flex items-center gap-2">
-                                <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 uppercase">
-                                    {{ $user->role }}
-                                </span>
-                                <span class="px-2 py-0.5 rounded text-[11px] font-semibold {{ $user->status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-zinc-100 text-zinc-600' }}">
-                                    {{ strtoupper($user->status) }}
-                                </span>
-                            </div>
+
+                            <details class="rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                                <summary class="cursor-pointer text-xs font-semibold text-zinc-700 dark:text-zinc-300">Atur ulang kata sandi</summary>
+                                <p class="mt-2 text-xs text-zinc-500">Kata sandi lama tidak dapat dilihat. Mengatur kata sandi baru akan langsung menggantikannya.</p>
+                                <form method="POST" action="{{ route('admin.tenants.users.password.update', [$tenant, $user]) }}" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    @csrf
+                                    @method('PUT')
+                                    <div>
+                                        <label for="password-{{ $user->id }}" class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Kata sandi baru</label>
+                                        <input id="password-{{ $user->id }}" type="password" name="password" autocomplete="new-password" required
+                                            class="w-full rounded border border-zinc-300 px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+                                    </div>
+                                    <div>
+                                        <label for="password-confirmation-{{ $user->id }}" class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Konfirmasi kata sandi baru</label>
+                                        <input id="password-confirmation-{{ $user->id }}" type="password" name="password_confirmation" autocomplete="new-password" required
+                                            class="w-full rounded border border-zinc-300 px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+                                    </div>
+                                    <div class="sm:col-span-2 sm:text-right">
+                                        <button type="submit" class="rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-700">Simpan Kata Sandi Baru</button>
+                                    </div>
+                                </form>
+                            </details>
                         </div>
                     @empty
-                        <p class="text-xs text-zinc-500 py-2">Belum ada akun tenant_admin yang terikat langsung.</p>
+                        <p class="text-xs text-zinc-500 py-2">Belum ada akun Admin Tenant.</p>
                     @endforelse
                 </div>
-
-                {{-- Operator / Role Mapping --}}
-                <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-500 mb-3">Penugasan Role Pengelola (UserTenantRole)</h3>
-                <ul class="space-y-2 mb-4 text-xs">
-                    @foreach ($members as $m)
-                        <li class="flex items-center justify-between p-2 rounded-lg bg-zinc-50 dark:bg-zinc-800/50">
-                            <span class="font-medium text-zinc-800 dark:text-zinc-200">{{ $m->user?->email }}</span>
-                            <div class="flex items-center gap-2">
-                                <span class="bg-zinc-200 dark:bg-zinc-700 px-2 py-0.5 rounded text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 uppercase">{{ $m->role }}</span>
-                                <form method="POST" action="{{ route('admin.tenants.roles.destroy', [$tenant, $m->user]) }}">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button class="text-red-600 hover:underline text-[11px]">Hapus</button>
-                                </form>
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
-
-                <form method="POST" action="{{ route('admin.tenants.roles.store', $tenant) }}" class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end pt-2">
-                    @csrf
-                    <div>
-                        <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Email Pengguna</label>
-                        <input type="email" name="email" required placeholder="user@email.com"
-                               class="w-full text-xs rounded border border-zinc-300 px-2.5 py-1.5 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Role Penugasan</label>
-                        <select name="role" required class="w-full text-xs rounded border border-zinc-300 px-2.5 py-1.5 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800">
-                            <option value="owner">Owner (Pemilik)</option>
-                            <option value="operator">Operator (Petugas)</option>
-                            <option value="cashier">Cashier (Kasir)</option>
-                        </select>
-                    </div>
-                    <button type="submit" class="w-full px-3 py-1.5 bg-zinc-800 hover:bg-zinc-900 text-white text-xs font-semibold rounded transition">
-                        Tugaskan Role
-                    </button>
-                </form>
             </div>
+
         </div>
 
         {{-- KOLOM KANAN (1 Kolom): KOMISI & REKENING BANK --}}
@@ -248,50 +235,6 @@
                 </form>
             </div>
 
-            {{-- Rekening Bank Pengelola --}}
-            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 shadow-sm">
-                <h2 class="text-base font-bold text-zinc-900 dark:text-zinc-100 mb-3">Rekening Bank Penarikan</h2>
-                <ul class="space-y-2 mb-4 text-xs">
-                    @forelse ($bankAccounts as $acc)
-                        <li class="p-3 border border-zinc-200 dark:border-zinc-800 rounded-lg flex items-center justify-between">
-                            <div>
-                                <span class="font-bold text-zinc-800 dark:text-zinc-200">{{ $acc->bank_code }}</span> 
-                                <span class="font-mono text-zinc-500">&bull;&bull;&bull; {{ $acc->account_last4 }}</span>
-                                <p class="text-[11px] text-zinc-600 dark:text-zinc-400">{{ $acc->account_holder }}</p>
-                            </div>
-                            <div class="text-right">
-                                @if($acc->is_primary)
-                                    <span class="text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold">UTAMA</span>
-                                @endif
-                                <span class="text-[10px] {{ $acc->status === 'verified' ? 'text-emerald-600' : 'text-amber-600' }} block font-semibold mt-1">
-                                    {{ strtoupper($acc->status) }}
-                                </span>
-                            </div>
-                        </li>
-                    @empty
-                        <li class="text-xs text-zinc-500 py-2">Belum ada rekening bank yang terdaftar.</li>
-                    @endforelse
-                </ul>
-
-                <form method="POST" action="{{ route('admin.tenants.bank.store', $tenant) }}" class="space-y-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
-                    @csrf
-                    <div>
-                        <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Bank (BCA/BNI/Mandiri)</label>
-                        <input type="text" name="bank_code" required placeholder="BCA" class="w-full text-xs rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-800">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Nama Pemilik Rekening</label>
-                        <input type="text" name="account_holder" required placeholder="Nama Pemilik" class="w-full text-xs rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-800">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Nomor Rekening</label>
-                        <input type="text" name="account_number" required placeholder="1234567890" class="w-full text-xs rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-800">
-                    </div>
-                    <button type="submit" class="w-full py-1.5 bg-zinc-800 hover:bg-zinc-900 text-white text-xs font-semibold rounded transition">
-                        Tambah Rekening
-                    </button>
-                </form>
-            </div>
         </div>
     </div>
 </x-layouts.admin>

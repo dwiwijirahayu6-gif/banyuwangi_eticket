@@ -29,7 +29,7 @@ final class PublicCatalogQuery
             ->where('destination_id', $destination->id)
             ->where('is_available', true)
             ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
-            ->orderBy('name')
+            ->orderBy('category')
             ->get();
     }
 
@@ -47,16 +47,21 @@ final class PublicCatalogQuery
             ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
             ->when($destination !== null, fn ($query) => $query->where('destination_id', $destination->id))
             ->when($tenantId !== null, fn ($query) => $query->where('tenant_id', $tenantId))
-            ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
+            ->when($search !== '', function ($query) use ($search): void {
+                $like = '%'.$search.'%';
+                $query->where(fn ($searchQuery) => $searchQuery
+                    ->where('category', 'like', $like)
+                    ->orWhere('description', 'like', $like));
+            })
             ->with(['tenant:id,name,code', 'destination:id,name,slug,operating_hours'])
-            ->orderBy('name')
+            ->orderBy('category')
             ->paginate(16)
             ->withQueryString();
     }
 
     /**
-     * UC-01: Seluruh tiket (termasuk yang habis/kuota nol, alur 4a) milik tenant aktif,
-     * dengan pencarian nama tiket/destinasi/kategori serta saringan tenant dan kategori.
+     * UC-01: Seluruh tiket milik tenant aktif, dengan pencarian kategori/deskripsi/destinasi
+     * serta saringan tenant dan kategori.
      *
      * @return Collection<int, TicketType>
      */
@@ -71,8 +76,7 @@ final class PublicCatalogQuery
             ->when($search !== '', function ($query) use ($search): void {
                 $like = '%'.$search.'%';
                 $query->where(function ($q) use ($like): void {
-                    $q->where('name', 'like', $like)
-                        ->orWhere('description', 'like', $like)
+                    $q->where('description', 'like', $like)
                         ->orWhere('category', 'like', $like)
                         ->orWhereHas('destination', fn ($d) => $d->where('name', 'like', $like))
                         ->orWhereHas('tenant', fn ($t) => $t->where('name', 'like', $like));
@@ -80,7 +84,7 @@ final class PublicCatalogQuery
             })
             ->with(['tenant:id,name,code', 'destination:id,name,slug,operating_hours'])
             ->orderBy('destination_id')
-            ->orderBy('name')
+            ->orderBy('category')
             ->get();
     }
 
