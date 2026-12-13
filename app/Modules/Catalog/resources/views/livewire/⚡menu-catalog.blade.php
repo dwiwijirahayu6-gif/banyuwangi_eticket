@@ -130,25 +130,25 @@ new class extends Component
 
             <ul class="divide-y divide-zinc-200 dark:divide-zinc-800">
                 @foreach ($tickets as $ticket)
-                    @php($sellable = $isOpen && $ticket->is_available && $ticket->stock_qty > 0)
+                    @php($sellable = $isOpen && $ticket->is_available)
                     <li wire:key="ticket-{{ $ticket->id }}" @class(['flex items-center gap-3 py-3', 'opacity-50' => ! $sellable]) data-sellable="{{ $sellable ? '1' : '0' }}">
                         @if ($ticket->photoUrl())
                             <img src="{{ $ticket->photoUrl() }}" alt="" class="size-14 shrink-0 rounded object-cover">
                         @else
                             <span class="flex size-14 shrink-0 items-center justify-center rounded bg-zinc-200 text-sm font-bold text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300">
-                                {{ Str::upper(Str::substr($ticket->name, 0, 2)) }}
+                                {{ Str::upper(Str::substr($ticket->category, 0, 2)) }}
                             </span>
                         @endif
 
                         <div class="min-w-0 flex-1">
-                            <p class="truncate font-semibold">{{ $ticket->name }}</p>
+                            <p class="truncate font-semibold">{{ $ticket->category }}</p>
                             <p class="truncate text-xs text-zinc-500">
                                 {{ $ticket->description ? $ticket->description.' · ' : '' }}± {{ $ticket->prep_minutes }} mnt
                             </p>
                             <p class="text-sm font-semibold">Rp {{ number_format($ticket->price, 0, ',', '.') }}</p>
                         </div>
 
-                        @unless ($ticket->is_available && $ticket->stock_qty > 0)
+                        @unless ($ticket->is_available)
                             <span class="shrink-0 rounded border border-zinc-300 px-2 py-0.5 text-[10px] font-bold text-zinc-600">HABIS</span>
                         @endunless
                     </li>

@@ -36,7 +36,7 @@ class TenantReservationAndValidationTest extends TestCase
         UserTenantRole::create([
             'user_id' => $user->id,
             'tenant_id' => $tenant->id,
-            'role' => 'operator',
+            'role' => 'tenant_admin',
         ]);
 
         $destination = Destination::create([
@@ -50,6 +50,7 @@ class TenantReservationAndValidationTest extends TestCase
             'tenant_id' => $tenant->id,
             'destination_id' => $destination->id,
             'name' => 'Tiket Masuk Reguler',
+            'category' => 'Tiket Masuk',
             'price' => 20000,
         ]);
 
@@ -104,7 +105,8 @@ class TenantReservationAndValidationTest extends TestCase
 
         $detailResponse->assertOk()
             ->assertSee('BWI-RES-101')
-            ->assertSee('Tiket Masuk Reguler');
+            ->assertSee('Tiket Masuk')
+            ->assertDontSee('Tiket Masuk Reguler');
     }
 
     public function test_tenant_can_search_and_verify_ticket_checkin(): void

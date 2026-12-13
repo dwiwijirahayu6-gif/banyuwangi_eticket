@@ -2,18 +2,16 @@
 
 namespace App\Modules\Reporting\Services;
 
-use App\Models\Booking;
 use App\Models\BookingItem;
-use App\Models\LedgerEntry;
 use App\Models\Ticket;
-use App\Services\LedgerService;
+use App\Services\PlatformCommissionService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class TenantReportService
 {
-    public function __construct(private LedgerService $ledgerService) {}
+    public function __construct(private PlatformCommissionService $platformCommissions) {}
 
     /**
      * Dapatkan ringkasan laporan operasional & keuangan tenant berdasarkan filter tanggal.
@@ -29,8 +27,9 @@ class TenantReportService
      *     total_used_tickets: int,
      *     gross_revenue: float,
      *     platform_commission: float,
+     *     commission_due: float,
+     *     commission_paid: float,
      *     net_revenue: float,
-     *     available_balance: float,
      *     daily_summary: Collection
      * }
      */
@@ -41,23 +40,32 @@ class TenantReportService
         // Query booking items milik tenant
         $bookingItemsQuery = BookingItem::query()
             ->where('booking_items.tenant_id', $tenantId)
-            ->join('bookings', 'booking_items.booking_id', '=', 'bookings.id')
-            ->when($start, fn ($q) => $q->whereDate('bookings.created_at', '>=', $start))
-            ->when($end, fn ($q) => $q->whereDate('bookings.created_at', '<=', $end));
+            ->join('bookings', 'booking_items.booking_id', '=', 'bookings.id');
 
         // Total bookings unik
-        $totalBookings = (clone $bookingItemsQuery)->distinct('bookings.id')->count('bookings.id');
+        $totalBookings = (clone $bookingItemsQuery)
+            ->where('bookings.status', '!=', 'cancelled')
+            ->when($start, fn ($q) => $q->whereDate('bookings.created_at', '>=', $start))
+            ->when($end, fn ($q) => $q->whereDate('bookings.created_at', '<=', $end))
+            ->distinct('bookings.id')
+            ->count('bookings.id');
 
         // Booking items yang berstatus paid / completed
         $paidItemsQuery = (clone $bookingItemsQuery)
-            ->whereIn('bookings.status', ['paid', 'completed']);
+            ->leftJoin('platform_commissions', 'platform_commissions.booking_item_id', '=', 'booking_items.id')
+            ->whereIn('bookings.status', ['paid', 'completed'])
+            ->when($start, fn ($q) => $q->whereDate('bookings.paid_at', '>=', $start))
+            ->when($end, fn ($q) => $q->whereDate('bookings.paid_at', '<=', $end));
 
         $totalPaidBookings = (clone $paidItemsQuery)->distinct('bookings.id')->count('bookings.id');
         $totalTicketsSold = (int) (clone $paidItemsQuery)->sum('booking_items.quantity');
         $grossRevenue = (float) (clone $paidItemsQuery)->sum('booking_items.subtotal');
-
-        $commissionRate = $this->ledgerService->getCommissionRateForTenant($tenantId);
-        $platformCommission = round($grossRevenue * ($commissionRate / 100), 4);
+        $commissionTotals = $this->platformCommissions->totalsForPeriod(
+            $tenantId,
+            $start,
+            $end,
+        );
+        $platformCommission = $commissionTotals['commission_total'];
         $netRevenue = max(0, round($grossRevenue - $platformCommission, 4));
 
         // Tiket yang digunakan (checked_in)
@@ -69,23 +77,21 @@ class TenantReportService
         $totalUsedTickets = (clone $ticketsQuery)->where('status', 'checked_in')->count();
         $totalVisitors = $totalUsedTickets; // Pengunjung adalah mereka yang tiketnya sudah checked_in
 
-        // Saldo tersedia
-        $balanceInfo = $this->ledgerService->getBalanceInfo($tenantId);
-
         // Ringkasan harian (Daily breakdown)
         $dailySummary = (clone $paidItemsQuery)
             ->selectRaw('
-                DATE(bookings.created_at) as trx_date,
+                DATE(bookings.paid_at) as trx_date,
                 COUNT(DISTINCT bookings.id) as booking_count,
                 SUM(booking_items.quantity) as tickets_sold,
-                SUM(booking_items.subtotal) as daily_gross
+                SUM(booking_items.subtotal) as daily_gross,
+                SUM(COALESCE(platform_commissions.commission_amount, 0)) as daily_commission
             ')
-            ->groupBy(DB::raw('DATE(bookings.created_at)'))
-            ->orderBy(DB::raw('DATE(bookings.created_at)'), 'desc')
+            ->groupBy(DB::raw('DATE(bookings.paid_at)'))
+            ->orderBy(DB::raw('DATE(bookings.paid_at)'), 'desc')
             ->get()
-            ->map(function ($row) use ($commissionRate, $tenantId) {
+            ->map(function ($row) use ($tenantId) {
                 $gross = (float) $row->daily_gross;
-                $comm = round($gross * ($commissionRate / 100), 4);
+                $comm = (float) $row->daily_commission;
                 $net = $gross - $comm;
 
                 $visitors = Ticket::where('tenant_id', $tenantId)
@@ -115,8 +121,9 @@ class TenantReportService
             'total_used_tickets' => $totalUsedTickets,
             'gross_revenue' => $grossRevenue,
             'platform_commission' => $platformCommission,
+            'commission_due' => $commissionTotals['commission_due'],
+            'commission_paid' => $commissionTotals['commission_paid'],
             'net_revenue' => $netRevenue,
-            'available_balance' => $balanceInfo['available_balance'],
             'daily_summary' => $dailySummary,
         ];
     }

@@ -97,13 +97,11 @@ final class WaitTimeEstimator
             ? $target->id
             : $target->tenant_id;
 
-        // Ambil rata-rata waktu pelayanan tiket yang tersedia
-        // dan masih memiliki stok.
+        // Ambil rata-rata waktu pelayanan tiket yang tersedia.
         $query = TicketType::query()
             ->withoutGlobalScope('tenant')
             ->where('tenant_id', $tenantId)
-            ->where('is_available', true)
-            ->where('stock_qty', '>', 0);
+            ->where('is_available', true);
 
         // Jika target berupa destinasi,
         // hanya gunakan tiket dari destinasi tersebut.

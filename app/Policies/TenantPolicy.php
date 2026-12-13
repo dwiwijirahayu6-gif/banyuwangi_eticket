@@ -35,8 +35,40 @@ class TenantPolicy
         return $user->role === 'super_admin';
     }
 
-    public function assignRole(User $user, Tenant $tenant): bool
+    public function managePayment(User $user, Tenant $tenant): bool
     {
-        return $user->role === 'super_admin';
+        if (! $user->isActive() || ! in_array($tenant->status, ['active', 'inactive'], true)) {
+            return false;
+        }
+
+        if ($user->role === 'tenant_admin' && (int) $user->tenant_id === $tenant->id) {
+            return true;
+        }
+
+        return $user->tenantRoles()
+            ->where('tenant_id', $tenant->id)
+            ->where('role', 'tenant_admin')
+            ->exists();
+    }
+
+    public function manageTenantSettings(User $user, Tenant $tenant): bool
+    {
+        return $this->isTenantAdmin($user, $tenant);
+    }
+
+    private function isTenantAdmin(User $user, Tenant $tenant): bool
+    {
+        if (! $user->isActive() || ! in_array($tenant->status, ['active', 'inactive'], true)) {
+            return false;
+        }
+
+        if ($user->role === 'tenant_admin' && (int) $user->tenant_id === $tenant->id) {
+            return true;
+        }
+
+        return $user->tenantRoles()
+            ->where('tenant_id', $tenant->id)
+            ->where('role', 'tenant_admin')
+            ->exists();
     }
 }

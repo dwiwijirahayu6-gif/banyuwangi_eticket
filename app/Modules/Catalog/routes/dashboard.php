@@ -5,6 +5,8 @@ use App\Support\Routing\PortalRoutes;
 use Illuminate\Support\Facades\Route;
 
 PortalRoutes::tenant(function (): void {
-    Route::get('/dashboard', [TenantDashboardController::class, 'index'])
-        ->name('dashboard');
+    Route::middleware('tenant.role:tenant_admin')->group(function (): void {
+        Route::get('/dashboard', [TenantDashboardController::class, 'index'])
+            ->name('dashboard');
+    });
 });

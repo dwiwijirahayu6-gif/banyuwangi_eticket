@@ -5,11 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Destination;
 use App\Services\BookingService;
 use DomainException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class CheckoutController extends Controller
 {
-    public function store(Request $request, Destination $destination, BookingService $service)
+    public function store(Request $request, Destination $destination, BookingService $service): RedirectResponse
     {
         $data = $request->validate([
             'visit_date' => ['required', 'date_format:Y-m-d'],

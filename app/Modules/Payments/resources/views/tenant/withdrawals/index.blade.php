@@ -233,7 +233,7 @@
                                     </td>
                                     <td class="py-3 px-4 text-xs text-slate-700">
                                         @if ($entry->bookingItem)
-                                            Penjualan: {{ $entry->bookingItem->ticketType->name ?? 'Tiket' }} ({{ $entry->bookingItem->quantity }} tiket)
+                                            Penjualan: {{ $entry->bookingItem->ticketType->category ?? 'Tiket' }} ({{ $entry->bookingItem->quantity }} tiket)
                                         @elseif ($entry->withdrawal)
                                             Pencairan Dana #{{ $entry->withdrawal_id }}
                                         @else

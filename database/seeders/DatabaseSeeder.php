@@ -13,6 +13,8 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
+        $this->call(PlatformPaymentSettingSeeder::class);
+
         $demo = [
             [
                 'name' => 'Super Admin Wisata',

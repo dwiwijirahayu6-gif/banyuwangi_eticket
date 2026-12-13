@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserTenantRole;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -66,6 +67,94 @@ class TenantManagementTest extends TestCase
             ->assertDontSee('Tambah Destinasi Wisata');
     }
 
+    public function test_tenant_detail_does_not_render_the_disabled_withdrawal_bank_section(): void
+    {
+        $superAdmin = $this->createSuperAdmin();
+        $tenant = Tenant::factory()->create();
+
+        $this->actingAs($superAdmin)
+            ->get(route('admin.tenants.edit', $tenant))
+            ->assertOk()
+            ->assertDontSee('Rekening Bank Penarikan')
+            ->assertDontSee('Tambah Rekening');
+    }
+
+    public function test_tenant_detail_shows_the_single_admin_and_password_reset_without_an_add_form(): void
+    {
+        $superAdmin = $this->createSuperAdmin();
+        $tenant = Tenant::factory()->create();
+        $tenantAdmin = $this->createTenantAdmin($tenant);
+        UserTenantRole::create([
+            'user_id' => $tenantAdmin->id,
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+        ]);
+
+        $this->actingAs($superAdmin)
+            ->get(route('admin.tenants.edit', $tenant))
+            ->assertOk()
+            ->assertSee($tenantAdmin->email)
+            ->assertSee('Atur ulang kata sandi')
+            ->assertDontSee('Tambah Admin Tenant')
+            ->assertDontSee('Email Akun Terdaftar')
+            ->assertDontSee('Hapus');
+    }
+
+    public function test_admin_assignment_routes_are_not_available_to_super_admin_or_tenant_admin(): void
+    {
+        $superAdmin = $this->createSuperAdmin();
+        $tenant = Tenant::factory()->create();
+        $tenantAdmin = $this->createTenantAdmin($tenant);
+
+        $this->actingAs($superAdmin)
+            ->post('/admin/tenants/'.$tenant->id.'/roles', ['email' => $tenantAdmin->email])
+            ->assertNotFound();
+
+        $this->actingAs($superAdmin)
+            ->delete('/admin/tenants/'.$tenant->id.'/roles/'.$tenantAdmin->id)
+            ->assertNotFound();
+
+        $this->actingAs($tenantAdmin)
+            ->post('/tenant/'.$tenant->code.'/anggota', [
+                'name' => 'Additional Admin',
+                'email' => 'additional-admin@example.test',
+            ])
+            ->assertNotFound();
+
+        $this->assertDatabaseMissing('users', ['email' => 'additional-admin@example.test']);
+        $this->assertDatabaseCount('user_tenant_roles', 0);
+    }
+
+    public function test_tenant_can_have_only_one_direct_admin_account(): void
+    {
+        $tenant = Tenant::factory()->create();
+        $this->createTenantAdmin($tenant);
+
+        $this->expectException(QueryException::class);
+
+        $this->createTenantAdmin($tenant);
+    }
+
+    public function test_tenant_can_have_only_one_admin_membership(): void
+    {
+        $tenant = Tenant::factory()->create();
+        $firstAdmin = User::factory()->create(['role' => 'customer']);
+        $secondAdmin = User::factory()->create(['role' => 'customer']);
+        UserTenantRole::create([
+            'user_id' => $firstAdmin->id,
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        UserTenantRole::create([
+            'user_id' => $secondAdmin->id,
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+        ]);
+    }
+
     public function test_tenant_cannot_access_another_tenant_portal(): void
     {
         $tenantA = Tenant::factory()->create(['code' => 'TEN-A', 'status' => 'active']);
@@ -75,7 +164,7 @@ class TenantManagementTest extends TestCase
         UserTenantRole::create([
             'user_id' => $userA->id,
             'tenant_id' => $tenantA->id,
-            'role' => 'owner',
+            'role' => 'tenant_admin',
         ]);
 
         $this->actingAs($userA)

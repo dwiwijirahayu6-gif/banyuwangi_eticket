@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Destination;
 use App\Models\Tenant;
 use App\Models\TicketType;
+use App\Models\VisitSlot;
 use App\Modules\Catalog\Services\PublicCatalogQuery;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -34,7 +36,7 @@ class CatalogPublicTest extends TestCase
         return TicketType::create(array_merge([
             'tenant_id' => $tenant->id,
             'destination_id' => $destination->id,
-            'name' => 'Tiket Masuk Reguler',
+            'name' => 'Tiket Masuk',
             'category' => 'Tiket Masuk',
             'price' => 25000,
             'is_available' => true,
@@ -46,39 +48,67 @@ class CatalogPublicTest extends TestCase
     public function test_catalog_shows_only_active_tenant_and_available_tickets(): void
     {
         [$dest, $tenant] = $this->destinationWithTenant();
-        $this->ticket($tenant, $dest, ['name' => 'Tiket Masuk Reguler']);
-        $this->ticket($tenant, $dest, ['name' => 'Tiket Habis', 'is_available' => false]);
-        $this->ticket($tenant, $dest, ['name' => 'Tiket Kuota Kosong', 'stock_qty' => 0]);
+        $this->ticket($tenant, $dest, [
+            'name' => 'Legacy display name',
+            'category' => 'Tiket Masuk',
+        ]);
+        $this->ticket($tenant, $dest, [
+            'name' => 'Legacy sold-out name',
+            'category' => 'Tiket Anak',
+            'is_available' => false,
+        ]);
+        $this->ticket($tenant, $dest, [
+            'name' => 'Legacy zero-stock name',
+            'category' => 'Tiket Terusan',
+            'stock_qty' => 0,
+        ]);
 
         // Tenant lain yang tidak aktif tidak boleh muncul
         [$otherDest, $otherTenant] = $this->destinationWithTenant(status: 'suspended', slug: 'wisata-tutup');
-        $this->ticket($otherTenant, $otherDest, ['name' => 'Tiket Wisata Tutup']);
+        $this->ticket($otherTenant, $otherDest, [
+            'name' => 'Legacy suspended name',
+            'category' => 'Wahana & Atraksi',
+        ]);
 
         Livewire::test('catalog::ticket-catalog', ['canteenSlug' => $dest->slug])
-            ->assertSee('Tiket Masuk Reguler')
-            ->assertSeeInOrder(['data-sellable="0"', 'Tiket Habis', 'HABIS'], false)
-            ->assertSeeInOrder(['data-sellable="0"', 'Tiket Kuota Kosong', 'HABIS'], false)
-            ->assertSeeInOrder(['data-sellable="1"', 'Tiket Masuk Reguler'], false)
-            ->assertDontSee('Tiket Wisata Tutup');
+            ->assertDontSee('Legacy display name')
+            ->assertDontSee('Legacy sold-out name')
+            ->assertSeeInOrder(['data-sellable="0"', 'Tiket Anak', 'HABIS'], false)
+            ->assertSeeInOrder(['data-sellable="1"', 'Tiket Masuk'], false)
+            ->assertSeeInOrder(['data-sellable="1"', 'Tiket Terusan'], false)
+            ->assertDontSee('Wahana & Atraksi');
     }
 
     public function test_search_filters_catalog(): void
     {
         [$dest, $tenant] = $this->destinationWithTenant();
-        $this->ticket($tenant, $dest, ['name' => 'Tiket Sunrise Tour']);
-        $this->ticket($tenant, $dest, ['name' => 'Parkir Motor']);
+        $this->ticket($tenant, $dest, [
+            'name' => 'Legacy sunrise name',
+            'category' => 'Wahana & Atraksi',
+            'description' => 'Sunrise Tour',
+        ]);
+        $this->ticket($tenant, $dest, [
+            'name' => 'Legacy parking name',
+            'category' => 'Parkir & Fasilitas',
+            'description' => 'Parkir Motor',
+            'price' => 20000,
+        ]);
 
         Livewire::test('catalog::ticket-catalog', ['canteenSlug' => $dest->slug])
             ->set('search', 'Sunrise')
-            ->assertSee('Tiket Sunrise Tour')
-            ->assertDontSee('Parkir Motor');
+            ->assertSee('Wahana & Atraksi')
+            ->assertSee('Sunrise Tour')
+            ->assertDontSee('Rp 20.000');
     }
 
     public function test_public_catalog_query_is_free_of_n_plus_one(): void
     {
         [$dest, $tenant] = $this->destinationWithTenant();
         for ($i = 0; $i < 20; $i++) {
-            $this->ticket($tenant, $dest, ['name' => "Tiket Atraksi {$i}"]);
+            $this->ticket($tenant, $dest, [
+                'name' => "Legacy name {$i}",
+                'category' => 'Wahana & Atraksi',
+            ]);
         }
 
         DB::flushQueryLog();
@@ -101,5 +131,50 @@ class CatalogPublicTest extends TestCase
     {
         [$dest] = $this->destinationWithTenant();
         $this->get(route('customer.home', ['destination' => $dest->slug]))->assertOk();
+    }
+
+    public function test_destination_checkout_lists_only_available_tickets_and_open_dates(): void
+    {
+        [$destination, $tenant] = $this->destinationWithTenant();
+        $this->ticket($tenant, $destination, ['category' => 'Tiket Tersedia']);
+        $this->ticket($tenant, $destination, [
+            'category' => 'Tiket Ditutup',
+            'is_available' => false,
+        ]);
+        $openDate = Carbon::tomorrow('Asia/Jakarta')->toDateString();
+        $closedDate = Carbon::tomorrow('Asia/Jakarta')->addDay()->toDateString();
+
+        VisitSlot::create([
+            'tenant_id' => $tenant->id,
+            'destination_id' => $destination->id,
+            'visit_date' => $openDate,
+            'quota_capacity' => 20,
+            'quota_remaining' => 8,
+            'is_active' => true,
+        ]);
+        VisitSlot::create([
+            'tenant_id' => $tenant->id,
+            'destination_id' => $destination->id,
+            'visit_date' => $closedDate,
+            'quota_capacity' => 20,
+            'quota_remaining' => 20,
+            'is_active' => false,
+        ]);
+
+        $this->get(route('destinations.show', ['destination' => $destination->slug]))
+            ->assertOk()
+            ->assertSee('Tiket Tersedia')
+            ->assertDontSee('Tiket Ditutup')
+            ->assertSee($openDate)
+            ->assertDontSee($closedDate)
+            ->assertSee('sisa 8 tiket');
+    }
+
+    public function test_inactive_tenant_destination_page_is_not_public(): void
+    {
+        [$destination] = $this->destinationWithTenant(status: 'inactive');
+
+        $this->get(route('destinations.show', ['destination' => $destination->slug]))
+            ->assertNotFound();
     }
 }

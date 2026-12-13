@@ -47,12 +47,12 @@ class TicketType extends Model
     }
 
     /**
-     * Predikat sellable: tiket tersedia manual dan stok/kuota memadai (> 0).
+     * Predikat sellable: tiket tersedia secara manual.
      *
      * @param  Builder<TicketType>  $query
      */
     public function scopeSellable(Builder $query): void
     {
-        $query->where('is_available', true)->where('stock_qty', '>', 0);
+        $query->where('is_available', true);
     }
 }

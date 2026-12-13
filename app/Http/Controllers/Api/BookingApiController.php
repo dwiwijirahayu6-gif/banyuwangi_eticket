@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Booking;
 use App\Models\Destination;
 use App\Services\BookingService;
 use DomainException;
@@ -49,7 +48,7 @@ class BookingApiController extends Controller
                 'nullable',
                 'integer',
                 'min:0',
-                'max:' . BookingService::MAX_TICKETS_PER_BOOKING,
+                'max:'.BookingService::MAX_TICKETS_PER_BOOKING,
             ],
         ]);
 
@@ -85,6 +84,11 @@ class BookingApiController extends Controller
         ]);
 
         $payment = $booking->payment;
+        $midtransAttempt = $payment->attempts()
+            ->where('provider_name', 'midtrans')
+            ->where('status', 'pending')
+            ->latest('id')
+            ->first();
 
         return response()->json([
             'success' => true,
@@ -113,6 +117,13 @@ class BookingApiController extends Controller
                     'gross_amount' => $payment->gross_amount,
                     'status' => $payment->status,
                     'qris_payload' => $payment->qris_payload,
+                    'qris_image_url' => $midtransAttempt?->qr_code_url
+                        ? route('api.payments.qris-image', [
+                            'payment_reference' => $payment->payment_reference,
+                            'booking_code' => $booking->booking_code,
+                            'email' => $booking->customer_email,
+                        ])
+                        : null,
                 ],
             ],
         ], 201);

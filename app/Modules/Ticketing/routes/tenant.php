@@ -6,11 +6,20 @@ use App\Support\Routing\PortalRoutes;
 use Illuminate\Support\Facades\Route;
 
 PortalRoutes::tenant(function (): void {
-    // Manajemen Reservasi (FR-TEN-05, UC-16)
-    Route::get('/reservasi', [TenantReservationController::class, 'index'])->name('reservasi');
-    Route::get('/reservasi/{booking}', [TenantReservationController::class, 'show'])->name('reservasi.show');
+    Route::middleware('tenant.role:tenant_admin')->group(function (): void {
+        Route::get('/reservasi', [TenantReservationController::class, 'index'])->name('reservasi');
+        Route::get('/reservasi/{booking}', [TenantReservationController::class, 'show'])->name('reservasi.show');
+        Route::post('/reservasi/{booking}/refund', [TenantReservationController::class, 'processRefund'])
+            ->name('reservasi.refund.process');
+    });
 
-    // Validasi Tiket Digital / Check-in Manual (FR-TEN-03, FR-TEN-06)
-    Route::get('/validasi-tiket', [TenantTicketValidationController::class, 'index'])->name('validasi-tiket');
-    Route::post('/validasi-tiket/verifikasi', [TenantTicketValidationController::class, 'verify'])->name('validasi-tiket.verify');
+    Route::middleware('tenant.role:tenant_admin')->group(function (): void {
+        Route::post('/reservasi/{booking}/konfirmasi-pembayaran', [TenantReservationController::class, 'confirmPayment'])
+            ->name('reservasi.confirm-payment');
+    });
+
+    Route::middleware('tenant.role:tenant_admin')->group(function (): void {
+        Route::get('/validasi-tiket', [TenantTicketValidationController::class, 'index'])->name('validasi-tiket');
+        Route::post('/validasi-tiket/verifikasi', [TenantTicketValidationController::class, 'verify'])->name('validasi-tiket.verify');
+    });
 });

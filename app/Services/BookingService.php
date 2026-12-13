@@ -2,11 +2,20 @@
 
 namespace App\Services;
 
+use App\Contracts\TenantPaymentGateway;
+use App\Data\PaymentChargeRequest;
 use App\Models\Booking;
 use App\Models\BookingItem;
 use App\Models\Destination;
 use App\Models\Payment;
+use App\Models\PaymentAttempt;
+use App\Models\PaymentEvent;
+use App\Models\RefundRequest;
+use App\Models\Tenant;
+use App\Models\TenantPaymentSetting;
 use App\Models\Ticket;
+use App\Models\TicketType;
+use App\Models\User;
 use DomainException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +30,8 @@ class BookingService
     public const MAX_DAYS_AHEAD = 30;
 
     public const TIMEZONE = 'Asia/Jakarta';
+
+    public function __construct(private PlatformCommissionService $platformCommissions) {}
 
     /**
      * Checkout: buat pesanan (menunggu pembayaran) beserta item dan tagihan QRIS.
@@ -46,26 +57,39 @@ class BookingService
             );
         }
 
-        $ticketTypes = $destination->ticketTypes()
-            ->whereIn('id', $quantities->keys()->all())
-            ->get()
-            ->keyBy('id');
-
-        if ($ticketTypes->count() !== $quantities->count()) {
-            throw new DomainException(
-                'Jenis tiket yang dipilih tidak valid untuk destinasi ini.'
-            );
-        }
-
         return DB::transaction(function () use (
-            $destination, $data, $quantities, $ticketTypes
+            $destination, $data, $quantities
         ) {
             // Kunci destinasi agar checkout bersamaan lebih terkendali.
             $lockedDestination = Destination::whereKey($destination->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $visitSlot = $this->getOrCreateVisitSlot(
+            $tenant = Tenant::query()
+                ->whereKey($lockedDestination->tenant_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            if (! $tenant->isActive()) {
+                throw new DomainException('Destinasi ini belum tersedia untuk pemesanan.');
+            }
+
+            $ticketTypes = TicketType::query()
+                ->withoutGlobalScope('tenant')
+                ->where('tenant_id', $lockedDestination->tenant_id)
+                ->where('destination_id', $lockedDestination->id)
+                ->where('is_available', true)
+                ->whereIn('id', $quantities->keys()->all())
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            if ($ticketTypes->count() !== $quantities->count()) {
+                throw new DomainException(
+                    'Tiket tidak tersedia atau bukan milik destinasi ini.'
+                );
+            }
+
+            $visitSlot = $this->getActiveVisitSlot(
                 $lockedDestination,
                 $data['visit_date']
             );
@@ -128,19 +152,76 @@ class BookingService
 
             $reference = 'PAY-'.Str::upper(Str::random(12));
 
-            Payment::create([
+            $paymentSetting = TenantPaymentSetting::query()
+                ->where('tenant_id', $lockedDestination->tenant_id)
+                ->where('status', 'active')
+                ->first();
+
+            $qrisPayload = "QRIS-SIMULASI|{$reference}|{$booking->booking_code}|{$total}";
+            $providerName = 'fake-qris-gateway';
+            $providerReference = $reference;
+            $qrCodeUrl = null;
+            $expiresAt = $booking->expires_at->toDateTimeImmutable();
+
+            $gateway = app(TenantPaymentGateway::class);
+            $gatewayMode = config('services.payment_gateway');
+            $hasTenantQris = filled($paymentSetting?->qris_payload);
+            $useGateway = $gatewayMode === 'midtrans'
+                || ($gatewayMode === 'static_qris' && $hasTenantQris);
+
+            if (
+                $gatewayMode === 'static_qris'
+                && ! $hasTenantQris
+                && ! app()->environment(['local', 'testing'])
+            ) {
+                throw new DomainException('Tenant belum memiliki QRIS pembayaran aktif.');
+            }
+
+            if ($useGateway) {
+                $charge = $gateway->createQrisCharge(
+                    $tenant,
+                    new PaymentChargeRequest(
+                        bookingId: $booking->id,
+                        amountInRupiah: (int) round((float) $total),
+                        reference: $reference,
+                        expiresAt: $expiresAt,
+                    ),
+                );
+                $qrisPayload = $charge->payload;
+                $providerName = $gateway->name();
+                $providerReference = $charge->providerReference;
+                $qrCodeUrl = $charge->qrCodeUrl;
+                $expiresAt = $charge->expiresAt;
+            }
+
+            $booking->update(['expires_at' => $expiresAt]);
+
+            $payment = Payment::create([
                 'booking_id' => $booking->id,
+                'tenant_id' => $lockedDestination->tenant_id,
                 'payment_reference' => $reference,
-                'qris_payload' => "QRIS-SIMULASI|{$reference}|{$booking->booking_code}|{$total}",
+                'checkout_idempotency_key' => 'pay-init-'.$booking->id,
+                'qris_payload' => $qrisPayload,
                 'gross_amount' => $total,
+                'expires_at' => $expiresAt,
                 'status' => 'pending',
+            ]);
+
+            PaymentAttempt::create([
+                'payment_id' => $payment->id,
+                'provider_reference' => $providerReference,
+                'qris_payload' => $qrisPayload,
+                'qr_code_url' => $qrCodeUrl,
+                'provider_name' => $providerName,
+                'status' => 'pending',
+                'expires_at' => $expiresAt,
             ]);
 
             return $booking;
         });
     }
 
-    private function getOrCreateVisitSlot(
+    private function getActiveVisitSlot(
         Destination $destination,
         string $visitDate
     ): object {
@@ -151,34 +232,15 @@ class BookingService
             ->lockForUpdate()
             ->first();
 
-        if ($slot) {
-            return $slot;
+        if (! $slot) {
+            throw new DomainException('Jadwal untuk tanggal tersebut belum dibuka.');
         }
 
-        // Ambil kapasitas awal dari slot terbaru destinasi ini.
-        $latestSlot = DB::table('visit_slots')
-            ->where('destination_id', $destination->id)
-            ->orderByDesc('visit_date')
-            ->orderByDesc('id')
-            ->first();
-
-        if (! $latestSlot) {
-            throw new DomainException(
-                'Kapasitas awal untuk destinasi ini belum ditetapkan.'
-            );
+        if (! (bool) $slot->is_active) {
+            throw new DomainException('Jadwal untuk tanggal tersebut sedang ditutup.');
         }
 
-        $capacity = (int) $latestSlot->quota_capacity;
-
-        $slotId = DB::table('visit_slots')->insertGetId([
-            'tenant_id' => $destination->tenant_id,
-            'destination_id' => $destination->id,
-            'visit_date' => $visitDate,
-            'quota_capacity' => $capacity,
-            'quota_remaining' => $capacity,
-        ]);
-
-        return DB::table('visit_slots')->where('id', $slotId)->first();
+        return $slot;
     }
 
     /**
@@ -187,12 +249,42 @@ class BookingService
      */
     public function markAsPaid(Booking $booking): Booking
     {
-        $result = DB::transaction(function () use ($booking) {
+        return $this->completePayment($booking);
+    }
+
+    public function markAsManuallyPaid(Booking $booking, Tenant $tenant, User $user): Booking
+    {
+        return $this->completePayment($booking, [
+            'tenant_id' => $tenant->id,
+            'confirmed_by_user_id' => $user->id,
+        ]);
+    }
+
+    /**
+     * @param  array{tenant_id:int, confirmed_by_user_id:int}|null  $manualConfirmation
+     */
+    private function completePayment(Booking $booking, ?array $manualConfirmation = null): Booking
+    {
+        $result = DB::transaction(function () use ($booking, $manualConfirmation) {
             $booking = Booking::whereKey($booking->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             if ($booking->status === 'paid') {
+                if ($manualConfirmation !== null) {
+                    $payment = $booking->payment()->lockForUpdate()->first();
+                    $hasManualConfirmation = $payment !== null
+                        && $payment->events()
+                            ->where('provider_event_id', 'manual-'.$payment->payment_reference)
+                            ->exists();
+
+                    if (! $hasManualConfirmation) {
+                        throw new DomainException(
+                            'Pembayaran ini tidak dikonfirmasi melalui QRIS statis.'
+                        );
+                    }
+                }
+
                 return ['expired' => false, 'booking' => $booking];
             }
 
@@ -218,7 +310,76 @@ class BookingService
                 );
             }
 
-            $payment->update(['status' => 'settlement']);
+            if ($manualConfirmation !== null) {
+                $tenantId = $manualConfirmation['tenant_id'];
+                $hasOnlyTenantItems = $booking->items()
+                    ->where('tenant_id', $tenantId)
+                    ->exists()
+                    && ! $booking->items()
+                        ->where('tenant_id', '!=', $tenantId)
+                        ->exists();
+                $hasPendingStaticAttempt = $payment->attempts()
+                    ->where('provider_name', 'tenant-static-qris')
+                    ->where('status', 'pending')
+                    ->lockForUpdate()
+                    ->exists();
+
+                if ((int) $payment->tenant_id !== $tenantId || ! $hasOnlyTenantItems) {
+                    throw new DomainException(
+                        'Pesanan ini tidak terkait dengan destinasi tenant Anda.'
+                    );
+                }
+
+                if (! $hasPendingStaticAttempt) {
+                    throw new DomainException(
+                        'Konfirmasi manual hanya tersedia untuk pembayaran melalui QRIS statis.'
+                    );
+                }
+            }
+
+            $payment->update([
+                'status' => 'paid',
+            ]);
+
+            $payment->attempts()
+                ->where('status', 'pending')
+                ->update(['status' => 'paid']);
+
+            PaymentEvent::firstOrCreate(
+                [
+                    'payment_id' => $payment->id,
+                    'provider_event_id' => 'paid-'.$payment->payment_reference,
+                ],
+                [
+                    'event_type' => 'payment.confirmed',
+                    'payload_json' => [
+                        'booking_code' => $booking->booking_code,
+                        'gross_amount' => (float) $payment->gross_amount,
+                    ],
+                    'signature' => null,
+                    'processed_at' => now(),
+                ],
+            );
+
+            if ($manualConfirmation !== null) {
+                PaymentEvent::firstOrCreate(
+                    [
+                        'payment_id' => $payment->id,
+                        'provider_event_id' => 'manual-'.$payment->payment_reference,
+                    ],
+                    [
+                        'event_type' => 'payment.manually_confirmed',
+                        'payload_json' => [
+                            'booking_code' => $booking->booking_code,
+                            'gross_amount' => (float) $payment->gross_amount,
+                            'tenant_id' => $manualConfirmation['tenant_id'],
+                            'confirmed_by_user_id' => $manualConfirmation['confirmed_by_user_id'],
+                        ],
+                        'signature' => null,
+                        'processed_at' => now(),
+                    ],
+                );
+            }
 
             $booking->update([
                 'status' => 'paid',
@@ -227,7 +388,7 @@ class BookingService
 
             $this->issueTickets($booking);
 
-            app(LedgerService::class)->recordBookingSales($booking);
+            $this->platformCommissions->recordPaidBooking($booking);
 
             return ['expired' => false, 'booking' => $booking->refresh()];
         });
@@ -243,9 +404,12 @@ class BookingService
         return $result['booking'];
     }
 
-    public function cancel(Booking $booking, ?string $reason = null): Booking
+    /**
+     * @param  array{refund_method: string, refund_provider: string, refund_account_holder: string, refund_account_identifier: string}|null  $refundDetails
+     */
+    public function cancel(Booking $booking, ?string $reason = null, ?array $refundDetails = null): Booking
     {
-        $result = DB::transaction(function () use ($booking, $reason) {
+        $result = DB::transaction(function () use ($booking, $reason, $refundDetails) {
             $booking = Booking::whereKey($booking->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -260,6 +424,12 @@ class BookingService
 
             $wasPaid = $booking->status === 'paid';
 
+            if ($wasPaid && $refundDetails === null) {
+                throw new DomainException(
+                    'Metode pengembalian dana wajib dipilih untuk pesanan yang sudah dibayar.'
+                );
+            }
+
             $booking->update([
                 'status' => 'cancelled',
                 'cancelled_at' => now(),
@@ -268,12 +438,36 @@ class BookingService
                     : null,
             ]);
 
+            if ($wasPaid) {
+                $tenantIds = $booking->items()
+                    ->select('tenant_id')
+                    ->distinct()
+                    ->pluck('tenant_id');
+
+                RefundRequest::create([
+                    'booking_id' => $booking->id,
+                    'tenant_id' => $tenantIds->count() === 1 ? (int) $tenantIds->first() : null,
+                    'method' => $refundDetails['refund_method'],
+                    'provider' => $refundDetails['refund_provider'],
+                    'account_holder' => $refundDetails['refund_account_holder'],
+                    'account_identifier' => $refundDetails['refund_account_identifier'],
+                    'refund_amount' => $booking->total_amount,
+                    'status' => 'pending',
+                ]);
+
+                $this->platformCommissions->voidForCancelledBooking($booking);
+            }
+
             $booking->tickets()->update(['status' => 'cancelled']);
 
             if (! $wasPaid) {
                 $booking->payment()
                     ->where('status', 'pending')
-                    ->update(['status' => 'failed']);
+                    ->update(['status' => 'cancelled']);
+
+                $booking->payment()->first()?->attempts()
+                    ->where('status', 'pending')
+                    ->update(['status' => 'cancelled']);
             }
 
             $this->releaseQuotaForBooking($booking);
@@ -304,6 +498,52 @@ class BookingService
         });
     }
 
+    public function expireFromPaymentProvider(Booking $booking): void
+    {
+        DB::transaction(function () use ($booking): void {
+            $lockedBooking = Booking::whereKey($booking->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedBooking->status === 'pending_payment') {
+                $this->expirePendingBooking($lockedBooking);
+            }
+        });
+    }
+
+    public function failPaymentFromProvider(Booking $booking, string $reason): void
+    {
+        DB::transaction(function () use ($booking, $reason): void {
+            $lockedBooking = Booking::whereKey($booking->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($this->expireLockedBookingIfNeeded($lockedBooking)) {
+                return;
+            }
+
+            if ($lockedBooking->status !== 'pending_payment') {
+                return;
+            }
+
+            $lockedBooking->update([
+                'status' => 'cancelled',
+                'cancelled_at' => now(),
+                'cancel_reason' => Str::limit(trim($reason), 250, ''),
+            ]);
+
+            $lockedBooking->payment()
+                ->where('status', 'pending')
+                ->update(['status' => 'failed']);
+
+            $lockedBooking->payment()->first()?->attempts()
+                ->where('status', 'pending')
+                ->update(['status' => 'failed']);
+
+            $this->releaseQuotaForBooking($lockedBooking);
+        });
+    }
+
     /**
      * Dipanggil ketika pesanan sudah dikunci dan berada dalam transaksi.
      */
@@ -317,15 +557,25 @@ class BookingService
             return false;
         }
 
+        $this->expirePendingBooking($booking);
+
+        return true;
+    }
+
+    private function expirePendingBooking(Booking $booking): void
+    {
         $booking->update(['status' => 'expired']);
 
         $booking->payment()
             ->where('status', 'pending')
-            ->update(['status' => 'expire']);
+            ->update(['status' => 'expired']);
+
+        $payment = $booking->payment()->first();
+        $payment?->attempts()
+            ->where('status', 'pending')
+            ->update(['status' => 'expired']);
 
         $this->releaseQuotaForBooking($booking);
-
-        return true;
     }
 
     /**

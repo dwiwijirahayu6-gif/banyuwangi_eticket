@@ -107,7 +107,7 @@
                                     </div>
                                     <div class="rounded-lg bg-white p-3 border border-slate-100">
                                         <span class="text-slate-400 uppercase tracking-wider block font-semibold text-[10px]">Jenis Tiket</span>
-                                        <span class="font-bold text-slate-900 text-sm mt-0.5 block">{{ $ticket->bookingItem->ticketType->name ?? 'Tiket Masuk' }}</span>
+                                        <span class="font-bold text-slate-900 text-sm mt-0.5 block">{{ $ticket->bookingItem->ticketType->category ?? 'Tiket Masuk' }}</span>
                                         <span class="text-slate-500">Kategori: {{ $ticket->bookingItem->ticketType->category ?? '-' }}</span>
                                     </div>
                                     <div class="rounded-lg bg-white p-3 border border-slate-100">
@@ -162,7 +162,7 @@
                         <div class="py-3 flex items-center justify-between gap-4">
                             <div>
                                 <span class="font-mono font-bold text-xs text-slate-900">{{ $ticket->ticket_code }}</span>
-                                <span class="text-xs text-slate-600 ms-2">{{ $ticket->bookingItem->ticketType->name ?? 'Tiket' }}</span>
+                                <span class="text-xs text-slate-600 ms-2">{{ $ticket->bookingItem->ticketType->category ?? 'Tiket' }}</span>
                                 <p class="text-[11px] text-slate-400 mt-0.5">Pemesan: {{ $ticket->booking->customer_name ?? '-' }} (Booking: {{ $ticket->booking->booking_code }})</p>
                             </div>
                             <div class="text-right">

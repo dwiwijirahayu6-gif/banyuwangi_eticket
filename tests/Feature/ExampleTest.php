@@ -3,20 +3,29 @@
 namespace Tests\Feature;
 
 use App\Models\Destination;
+use App\Models\TenantPaymentSetting;
 use App\Services\BookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
     use RefreshDatabase;
 
+    private int $destinationFixtureSequence = 0;
+
     private function createTestDestination(): array
     {
+        $this->destinationFixtureSequence++;
+        $slug = $this->destinationFixtureSequence === 1
+            ? 'destinasi-pengujian'
+            : 'destinasi-pengujian-'.$this->destinationFixtureSequence;
+
         $tenantId = DB::table('tenants')->insertGetId([
             'name' => 'Tenant Pengujian',
-            'code' => 'TEST001',
+            'code' => sprintf('TEST%03d', $this->destinationFixtureSequence),
             'status' => 'active',
             'created_at' => now(),
             'updated_at' => now(),
@@ -25,7 +34,7 @@ class ExampleTest extends TestCase
         $destinationId = DB::table('destinations')->insertGetId([
             'tenant_id' => $tenantId,
             'name' => 'Destinasi Pengujian',
-            'slug' => 'destinasi-pengujian',
+            'slug' => $slug,
             'image' => null,
             'description' => 'Destinasi untuk pengujian',
             'location' => 'Banyuwangi',
@@ -53,7 +62,37 @@ class ExampleTest extends TestCase
 
         return [
             'destination' => Destination::findOrFail($destinationId),
+            'tenant_id' => $tenantId,
             'ticket_type_id' => $ticketTypeId,
+        ];
+    }
+
+    /**
+     * @param  array{destination: Destination}  $data
+     */
+    private function createVisitSlot(array $data, string $visitDate, int $capacity = 100): void
+    {
+        DB::table('visit_slots')->insert([
+            'tenant_id' => $data['tenant_id'],
+            'destination_id' => $data['destination']->id,
+            'visit_date' => $visitDate,
+            'quota_capacity' => $capacity,
+            'quota_remaining' => $capacity,
+            'is_active' => true,
+        ]);
+    }
+
+    /**
+     * @return array{visit_date: string, customer_name: string, customer_email: string, customer_phone: string, quantities: array<int, int>}
+     */
+    private function checkoutPayload(int $ticketTypeId, string $visitDate): array
+    {
+        return [
+            'visit_date' => $visitDate,
+            'customer_name' => 'Pengunjung Test',
+            'customer_email' => 'test@example.com',
+            'customer_phone' => '081234567890',
+            'quantities' => [$ticketTypeId => 1],
         ];
     }
 
@@ -118,6 +157,68 @@ class ExampleTest extends TestCase
         ]);
     }
 
+    public function test_checkout_rejects_inactive_tenant_and_unavailable_ticket(): void
+    {
+        $inactiveTenantData = $this->createTestDestination();
+        DB::table('tenants')
+            ->where('id', $inactiveTenantData['tenant_id'])
+            ->update(['status' => 'inactive']);
+
+        $this->from('/')
+            ->post(route('checkout.store', $inactiveTenantData['destination']), $this->checkoutPayload(
+                $inactiveTenantData['ticket_type_id'],
+                now('Asia/Jakarta')->toDateString(),
+            ))
+            ->assertRedirect('/')
+            ->assertSessionHas('error', 'Destinasi ini belum tersedia untuk pemesanan.');
+
+        $unavailableTicketData = $this->createTestDestination();
+        DB::table('ticket_types')
+            ->where('id', $unavailableTicketData['ticket_type_id'])
+            ->update(['is_available' => false]);
+
+        $this->from('/')
+            ->post(route('checkout.store', $unavailableTicketData['destination']), $this->checkoutPayload(
+                $unavailableTicketData['ticket_type_id'],
+                now('Asia/Jakarta')->toDateString(),
+            ))
+            ->assertRedirect('/')
+            ->assertSessionHas('error', 'Tiket tidak tersedia atau bukan milik destinasi ini.');
+
+        $this->assertDatabaseCount('bookings', 0);
+    }
+
+    public function test_checkout_rejects_closed_or_unconfigured_schedule(): void
+    {
+        $closedSlotData = $this->createTestDestination();
+        DB::table('visit_slots')
+            ->where('destination_id', $closedSlotData['destination']->id)
+            ->update(['is_active' => false]);
+
+        $this->from('/')
+            ->post(route('checkout.store', $closedSlotData['destination']), $this->checkoutPayload(
+                $closedSlotData['ticket_type_id'],
+                now('Asia/Jakarta')->toDateString(),
+            ))
+            ->assertRedirect('/')
+            ->assertSessionHas('error', 'Jadwal untuk tanggal tersebut sedang ditutup.');
+
+        $missingSlotData = $this->createTestDestination();
+        DB::table('visit_slots')
+            ->where('destination_id', $missingSlotData['destination']->id)
+            ->delete();
+
+        $this->from('/')
+            ->post(route('checkout.store', $missingSlotData['destination']), $this->checkoutPayload(
+                $missingSlotData['ticket_type_id'],
+                now('Asia/Jakarta')->toDateString(),
+            ))
+            ->assertRedirect('/')
+            ->assertSessionHas('error', 'Jadwal untuk tanggal tersebut belum dibuka.');
+
+        $this->assertDatabaseCount('bookings', 0);
+    }
+
     public function test_successful_payment_issues_tickets(): void
     {
         $data = $this->createTestDestination();
@@ -144,10 +245,17 @@ class ExampleTest extends TestCase
 
         $this->assertDatabaseHas('payments', [
             'booking_id' => $booking->id,
-            'status' => 'settlement',
+            'status' => 'paid',
         ]);
 
         $this->assertDatabaseCount('tickets', 2);
+        $this->assertDatabaseCount('payment_attempts', 1);
+        $this->assertDatabaseCount('payment_events', 1);
+
+        $this->assertDatabaseHas('payment_attempts', [
+            'provider_reference' => $booking->payment->payment_reference,
+            'status' => 'paid',
+        ]);
 
         $this->assertDatabaseHas('tickets', [
             'booking_id' => $booking->id,
@@ -216,7 +324,7 @@ class ExampleTest extends TestCase
 
         $this->assertDatabaseHas('payments', [
             'booking_id' => $booking->id,
-            'status' => 'failed',
+            'status' => 'cancelled',
         ]);
 
         $this->assertDatabaseHas('visit_slots', [
@@ -258,7 +366,7 @@ class ExampleTest extends TestCase
 
         $this->assertDatabaseHas('payments', [
             'booking_id' => $booking->id,
-            'status' => 'expire',
+            'status' => 'expired',
         ]);
 
         $this->assertDatabaseHas('visit_slots', [
@@ -300,6 +408,7 @@ class ExampleTest extends TestCase
         $visitDate = now('Asia/Jakarta')
             ->addDay()
             ->toDateString();
+        $this->createVisitSlot($data, $visitDate);
 
         $booking = $service->checkout(
             $data['destination'],
@@ -320,10 +429,26 @@ class ExampleTest extends TestCase
 
         $cancelledBooking = $service->cancel(
             $booking,
-            'Perubahan rencana'
+            'Perubahan rencana',
+            [
+                'refund_method' => 'bank_transfer',
+                'refund_provider' => 'BCA',
+                'refund_account_holder' => 'Pengunjung Test',
+                'refund_account_identifier' => '1234567890',
+            ],
         );
 
         $this->assertSame('cancelled', $cancelledBooking->status);
+        $this->assertDatabaseHas('refund_requests', [
+            'booking_id' => $booking->id,
+            'tenant_id' => $data['tenant_id'],
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseHas('platform_commissions', [
+            'booking_item_id' => $booking->items()->value('id'),
+            'status' => 'pending',
+        ]);
+        $this->assertNotNull($booking->items()->firstOrFail()->platformCommission?->voided_at);
 
         $this->assertDatabaseHas('tickets', [
             'booking_id' => $booking->id,
@@ -342,12 +467,13 @@ class ExampleTest extends TestCase
         $data = $this->createTestDestination();
         $service = app(BookingService::class);
 
+        $visitDate = now('Asia/Jakarta')->addDay()->toDateString();
+        $this->createVisitSlot($data, $visitDate);
+
         $booking = $service->checkout(
             $data['destination'],
             [
-                'visit_date' => now('Asia/Jakarta')
-                    ->addDay()
-                    ->toDateString(),
+                'visit_date' => $visitDate,
                 'customer_name' => 'Pengunjung Test',
                 'customer_email' => 'test@example.com',
                 'customer_phone' => '081234567890',
@@ -408,5 +534,121 @@ class ExampleTest extends TestCase
         $this->expectExceptionMessage('paling lambat H-1');
 
         $service->cancel($booking);
+    }
+
+    public function test_payment_page_displays_tenant_uploaded_qris_image(): void
+    {
+        $data = $this->createTestDestination();
+        $service = app(BookingService::class);
+        $imagePath = 'tenant-qris/'.$data['tenant_id'].'/qris-test.png';
+
+        TenantPaymentSetting::create([
+            'tenant_id' => $data['tenant_id'],
+            'merchant_name' => 'BANYUWUWANGI E-TICKET',
+            'nmid' => 'ID1026661980718',
+            'qris_payload' => '00020101021126510014testmerchant53033605403164006304ABCD',
+            'qris_image_path' => $imagePath,
+            'mode' => 'static',
+            'status' => 'active',
+        ]);
+
+        $booking = $service->checkout(
+            $data['destination'],
+            [
+                'visit_date' => now('Asia/Jakarta')->toDateString(),
+                'customer_name' => 'Pengunjung Test',
+                'customer_email' => 'test@example.com',
+                'customer_phone' => '081234567890',
+                'quantities' => [
+                    $data['ticket_type_id'] => 2,
+                ],
+            ],
+        );
+
+        $service->grantAccess($booking);
+
+        $this->get(route('payment.show', $booking))
+            ->assertOk()
+            ->assertSee($imagePath, false)
+            ->assertSee('alt="QRIS BANYUWUWANGI E-TICKET"', false)
+            ->assertSee(route('payment.qris.download', $booking), false);
+    }
+
+    public function test_customer_can_download_their_booking_tenant_qris_image(): void
+    {
+        Storage::fake('public');
+
+        $data = $this->createTestDestination();
+        $service = app(BookingService::class);
+        $imagePath = 'tenant-qris/'.$data['tenant_id'].'/qris-merchant.png';
+
+        Storage::disk('public')->put($imagePath, 'qris-image-bytes');
+        TenantPaymentSetting::create([
+            'tenant_id' => $data['tenant_id'],
+            'merchant_name' => 'BANYUWUWANGI E-TICKET',
+            'nmid' => 'ID1026661980718',
+            'qris_payload' => '00020101021126510014testmerchant53033605403164006304ABCD',
+            'qris_image_path' => $imagePath,
+            'mode' => 'static',
+            'status' => 'active',
+        ]);
+
+        $booking = $service->checkout(
+            $data['destination'],
+            [
+                'visit_date' => now('Asia/Jakarta')->toDateString(),
+                'customer_name' => 'Pengunjung Test',
+                'customer_email' => 'test@example.com',
+                'customer_phone' => '081234567890',
+                'quantities' => [
+                    $data['ticket_type_id'] => 2,
+                ],
+            ],
+        );
+        $service->grantAccess($booking);
+
+        $response = $this->get(route('payment.qris.download', $booking));
+
+        $response->assertOk();
+        $this->assertStringContainsString(
+            'attachment; filename=QRIS-'.$booking->booking_code.'.png',
+            $response->headers->get('content-disposition'),
+        );
+    }
+
+    public function test_customer_cannot_download_qris_for_an_unaccessed_booking(): void
+    {
+        Storage::fake('public');
+
+        $data = $this->createTestDestination();
+        $imagePath = 'tenant-qris/'.$data['tenant_id'].'/qris-merchant.png';
+        Storage::disk('public')->put($imagePath, 'qris-image-bytes');
+
+        TenantPaymentSetting::create([
+            'tenant_id' => $data['tenant_id'],
+            'merchant_name' => 'BANYUWUWANGI E-TICKET',
+            'nmid' => 'ID1026661980718',
+            'qris_payload' => '00020101021126510014testmerchant53033605403164006304ABCD',
+            'qris_image_path' => $imagePath,
+            'mode' => 'static',
+            'status' => 'active',
+        ]);
+
+        $booking = app(BookingService::class)->checkout(
+            $data['destination'],
+            [
+                'visit_date' => now('Asia/Jakarta')->toDateString(),
+                'customer_name' => 'Pengunjung Test',
+                'customer_email' => 'test@example.com',
+                'customer_phone' => '081234567890',
+                'quantities' => [
+                    $data['ticket_type_id'] => 1,
+                ],
+            ],
+        );
+
+        $response = $this->get(route('payment.qris.download', $booking));
+
+        $response->assertRedirect(route('bookings.lookup'));
     }
 }

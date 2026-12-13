@@ -16,7 +16,8 @@ final class TenantTicketController extends Controller
     public function index(Tenant $tenant): JsonResponse
     {
         // Global scope memfilter ke tenant aktif dari TenantContext
-        $tickets = TicketType::query()->orderBy('name')->get();
+        $tickets = TicketType::query()->orderBy('category')->get();
+        $tickets->each(fn (TicketType $ticket) => $ticket->setAttribute('name', $ticket->category));
 
         return response()->json(['tenant' => $tenant->code, 'tickets' => $tickets]);
     }
@@ -24,6 +25,7 @@ final class TenantTicketController extends Controller
     public function show(Tenant $tenant, TicketType $ticketType): JsonResponse
     {
         $this->authorize('view', $ticketType);
+        $ticketType->setAttribute('name', $ticketType->category);
 
         return response()->json($ticketType);
     }

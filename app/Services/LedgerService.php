@@ -2,8 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Booking;
-use App\Models\CommissionScheme;
 use App\Models\LedgerEntry;
 use App\Models\Tenant;
 use App\Models\TenantBankAccount;
@@ -13,42 +11,6 @@ use Illuminate\Support\Facades\DB;
 
 class LedgerService
 {
-    /**
-     * Catat penjualan ke ledger secara idempoten saat booking lunas.
-     */
-    public function recordBookingSales(Booking $booking): void
-    {
-        DB::transaction(function () use ($booking) {
-            foreach ($booking->items as $item) {
-                // Idempotensi: jangan duplikasi entri
-                $exists = LedgerEntry::where('booking_item_id', $item->id)->exists();
-                if ($exists) {
-                    continue;
-                }
-
-                $commissionRate = $this->getCommissionRateForTenant($item->tenant_id);
-                $commissionAmount = round($item->subtotal * ($commissionRate / 100), 4);
-                $netAmount = max(0, round($item->subtotal - $commissionAmount, 4));
-
-                $lastBalance = (float) (LedgerEntry::where('tenant_id', $item->tenant_id)
-                    ->lockForUpdate()
-                    ->latest('id')
-                    ->value('balance_after') ?? 0);
-
-                $newBalance = $lastBalance + $netAmount;
-
-                LedgerEntry::create([
-                    'tenant_id' => $item->tenant_id,
-                    'booking_item_id' => $item->id,
-                    'withdrawal_id' => null,
-                    'transaction_type' => 'credit_sale',
-                    'amount' => $netAmount,
-                    'balance_after' => $newBalance,
-                ]);
-            }
-        });
-    }
-
     /**
      * Ambil informasi saldo tenant (total, terkunci, tersedia).
      *
@@ -87,6 +49,19 @@ class LedgerService
         }
 
         return DB::transaction(function () use ($tenant, $amount, $bankAccount) {
+            Tenant::query()->lockForUpdate()->findOrFail($tenant->id);
+
+            $verifiedBankAccount = TenantBankAccount::query()
+                ->whereKey($bankAccount->id)
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'verified')
+                ->lockForUpdate()
+                ->first();
+
+            if (! $verifiedBankAccount) {
+                throw new DomainException('Rekening bank belum terverifikasi atau bukan milik tenant ini.');
+            }
+
             $balanceInfo = $this->getBalanceInfo($tenant->id);
 
             if ($amount > $balanceInfo['available_balance']) {
@@ -98,9 +73,9 @@ class LedgerService
 
             $bankInfo = sprintf(
                 '%s - %s a.n. %s',
-                strtoupper($bankAccount->bank_code),
-                '****'.$bankAccount->account_last4,
-                $bankAccount->account_holder
+                strtoupper($verifiedBankAccount->bank_code),
+                '****'.$verifiedBankAccount->account_last4,
+                $verifiedBankAccount->account_holder
             );
 
             return Withdrawal::create([
@@ -159,31 +134,5 @@ class LedgerService
                 'balance_after' => $lastBalance - $amount,
             ]);
         });
-    }
-
-    /**
-     * Dapatkan persentase komisi yang aktif untuk tenant.
-     */
-    public function getCommissionRateForTenant(int $tenantId): float
-    {
-        $scheme = CommissionScheme::where('tenant_id', $tenantId)
-            ->whereNull('valid_to')
-            ->latest('id')
-            ->first();
-
-        if ($scheme) {
-            return (float) ($scheme->commission_rate ?? $scheme->percentage ?? 5.0);
-        }
-
-        $globalScheme = CommissionScheme::whereNull('tenant_id')
-            ->whereNull('valid_to')
-            ->latest('id')
-            ->first();
-
-        if ($globalScheme) {
-            return (float) ($globalScheme->commission_rate ?? $globalScheme->percentage ?? 5.0);
-        }
-
-        return 5.0; // default 5%
     }
 }

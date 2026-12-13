@@ -3,10 +3,11 @@
 use App\Modules\Admin\Http\Controllers\AdminBankAccountController;
 use App\Modules\Admin\Http\Controllers\AdminCommissionController;
 use App\Modules\Admin\Http\Controllers\AdminGateController;
+use App\Modules\Admin\Http\Controllers\AdminPlatformCommissionController;
+use App\Modules\Admin\Http\Controllers\AdminRefundController;
 use App\Modules\Admin\Http\Controllers\AdminTenantController;
-use App\Modules\Admin\Http\Controllers\AdminTenantRoleController;
+use App\Modules\Admin\Http\Controllers\AdminTenantPasswordController;
 use App\Modules\Admin\Http\Controllers\AdminTenantStatusController;
-use App\Modules\Admin\Http\Controllers\AdminWithdrawalController;
 use App\Support\Routing\PortalRoutes;
 use Illuminate\Support\Facades\Route;
 
@@ -23,9 +24,9 @@ PortalRoutes::admin(function (): void {
     // 3. Route Ubah Status (Aktif/Nonaktif)
     Route::post('/tenants/{tenant}/status', AdminTenantStatusController::class)->name('tenants.status');
 
-    // 4. Route Role / Operator
-    Route::post('/tenants/{tenant}/roles', [AdminTenantRoleController::class, 'store'])->name('tenants.roles.store');
-    Route::delete('/tenants/{tenant}/roles/{user}', [AdminTenantRoleController::class, 'destroy'])->name('tenants.roles.destroy');
+    // 4. Route Admin Tenant
+    Route::put('/tenants/{tenant}/users/{user}/password', [AdminTenantPasswordController::class, 'update'])
+        ->name('tenants.users.password.update');
 
     // 5. Route Komisi
     Route::post('/tenants/{tenant}/commission', [AdminCommissionController::class, 'store'])->name('tenants.commission.store');
@@ -35,11 +36,25 @@ PortalRoutes::admin(function (): void {
     Route::post('/tenants/{tenant}/bank/{account}/verify', [AdminBankAccountController::class, 'verify'])->name('tenants.bank.verify');
     Route::post('/tenants/{tenant}/bank/{account}/primary', [AdminBankAccountController::class, 'makePrimary'])->name('tenants.bank.primary');
 
-    // Pencairan dana tenant
-    Route::get('/withdrawals', [AdminWithdrawalController::class, 'index'])->name('withdrawals.index');
-    Route::post('/withdrawals/{withdrawal}/approve', [AdminWithdrawalController::class, 'approve'])->name('withdrawals.approve');
-    Route::post('/withdrawals/{withdrawal}/reject', [AdminWithdrawalController::class, 'reject'])->name('withdrawals.reject');
-    Route::post('/withdrawals/{withdrawal}/disburse', [AdminWithdrawalController::class, 'disburse'])->name('withdrawals.disburse');
+    Route::get('/platform-commissions', [AdminPlatformCommissionController::class, 'index'])
+        ->name('platform-commissions.index');
+    Route::post('/platform-commissions/qris', [AdminPlatformCommissionController::class, 'storeQris'])
+        ->name('platform-commissions.qris.store');
+    Route::post('/platform-commissions/{tenant}/settle', [AdminPlatformCommissionController::class, 'settle'])
+        ->name('platform-commissions.settle');
+
+    Route::get('/refunds', [AdminRefundController::class, 'index'])->name('refunds.index');
+    Route::post('/refunds/{refundRequest}/process', [AdminRefundController::class, 'process'])
+        ->name('refunds.process');
+
+    Route::get('/withdrawals', fn () => redirect()->route('admin.platform-commissions.index'))
+        ->name('withdrawals.index');
+    Route::post('/withdrawals/{withdrawal}/approve', static fn (string $withdrawal) => abort(404))
+        ->name('withdrawals.approve');
+    Route::post('/withdrawals/{withdrawal}/reject', static fn (string $withdrawal) => abort(404))
+        ->name('withdrawals.reject');
+    Route::post('/withdrawals/{withdrawal}/disburse', static fn (string $withdrawal) => abort(404))
+        ->name('withdrawals.disburse');
 
     // 7. Route Manajemen Gerbang & QR (Modul 6)
     Route::get('/gates', [AdminGateController::class, 'index'])->name('gates.index');

@@ -3,7 +3,6 @@
 use App\Models\Destination;
 use App\Models\Tenant;
 use App\Models\TicketType;
-use App\Models\UserTenantRole;
 use App\Modules\Admin\Services\AuditLogger;
 use App\Modules\Catalog\Services\TicketPhotoStore;
 use App\Modules\Catalog\Services\TicketStockService;
@@ -53,14 +52,10 @@ new class extends Component
     public function booted(): void
     {
         $user = Auth::user();
-        $isMember = $user !== null && UserTenantRole::query()
-            ->where('user_id', $user->id)
-            ->where('tenant_id', $this->tenantId)
-            ->exists();
+        $tenant = Tenant::query()->findOrFail($this->tenantId);
+        abort_unless($user !== null && $user->can('manageTenantSettings', $tenant), 403);
 
-        abort_unless($isMember, 403);
-
-        app(TenantContext::class)->set(Tenant::query()->findOrFail($this->tenantId));
+        app(TenantContext::class)->set($tenant);
     }
 
     #[Computed]
