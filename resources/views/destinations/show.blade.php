@@ -23,13 +23,26 @@
         <form method="POST" action="{{ route('checkout.store', $destination) }}" id="checkout-form"
               class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-6">
             @csrf
-            <h2 class="text-lg font-bold text-slate-900">Pesan Tiket</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-bold text-slate-900">Pesan Tiket</h2>
+                @if ($destination->isTemporarilyClosed())
+                    <span class="inline-flex rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-700">
+                        TUTUP SEMENTARA
+                    </span>
+                @endif
+            </div>
+
+            @if ($destination->isTemporarilyClosed())
+                <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+                    Maaf, destinasi wisata ini sedang tutup sementara dan belum menerima pemesanan tiket.
+                </div>
+            @endif
 
             <div class="space-y-1">
                 <label for="visit_date" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Tanggal Kunjungan</label>
-                <input type="date" id="visit_date" name="visit_date" required
+                <input type="date" id="visit_date" name="visit_date" required @disabled($destination->isTemporarilyClosed())
                        min="{{ $minDate }}" max="{{ $maxDate }}" value="{{ old('visit_date', $minDate) }}"
-                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500 disabled:opacity-60">
             </div>
 
             <div class="space-y-2">
@@ -41,8 +54,9 @@
                             <p class="text-xs text-slate-500">Rp {{ number_format((float) $type->price, 0, ',', '.') }} / tiket</p>
                         </div>
                         <input type="number" name="quantities[{{ $type->id }}]" min="0" max="{{ $maxTickets }}"
+                               @disabled($destination->isTemporarilyClosed() || ! $type->is_available)
                                value="{{ old('quantities.'.$type->id, 0) }}" data-price="{{ (int) round((float) $type->price) }}"
-                               class="qty w-20 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:border-blue-500">
+                               class="qty w-20 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:border-blue-500 disabled:opacity-50">
                     </div>
                 @empty
                     <p class="text-sm text-slate-500">Tiket untuk destinasi ini belum tersedia.</p>
@@ -51,12 +65,12 @@
 
             <div class="space-y-4">
                 <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Data Pemesan</span>
-                <input type="text" name="customer_name" placeholder="Nama lengkap" value="{{ old('customer_name') }}" required maxlength="100"
-                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
-                <input type="email" name="customer_email" placeholder="Email (untuk cek &amp; batalkan pesanan)" value="{{ old('customer_email') }}" required
-                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
-                <input type="tel" name="customer_phone" placeholder="No. HP, contoh 081234567890" value="{{ old('customer_phone') }}" required
-                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                <input type="text" name="customer_name" placeholder="Nama lengkap" value="{{ old('customer_name') }}" required maxlength="100" @disabled($destination->isTemporarilyClosed())
+                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500 disabled:opacity-60">
+                <input type="email" name="customer_email" placeholder="Email (untuk cek &amp; batalkan pesanan)" value="{{ old('customer_email') }}" required @disabled($destination->isTemporarilyClosed())
+                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500 disabled:opacity-60">
+                <input type="tel" name="customer_phone" placeholder="No. HP, contoh 081234567890" value="{{ old('customer_phone') }}" required @disabled($destination->isTemporarilyClosed())
+                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500 disabled:opacity-60">
             </div>
 
             <div class="flex items-center justify-between border-t border-slate-100 pt-4">
@@ -64,9 +78,9 @@
                     <p class="text-xs text-slate-500">Total pembayaran</p>
                     <p class="text-xl font-extrabold text-slate-900" id="total">Rp 0</p>
                 </div>
-                <button type="submit" @disabled($destination->ticketTypes->isEmpty())
-                        class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold px-6 py-2.5 rounded-xl shadow-md transition">
-                    Lanjut ke Pembayaran
+                <button type="submit" @disabled($destination->isTemporarilyClosed() || $destination->ticketTypes->isEmpty())
+                        class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold px-6 py-2.5 rounded-xl shadow-md transition">
+                    {{ $destination->isTemporarilyClosed() ? 'Tutup Sementara' : 'Lanjut ke Pembayaran' }}
                 </button>
             </div>
         </form>

@@ -20,6 +20,6 @@ final class AdminCommissionController extends Controller
         // Ubah persen (misal 10) menjadi desimal (0.1)
         $this->service->handle($tenant, (float) $data['commission_rate'] / 100, Carbon::parse($data['effective_at']));
 
-        return redirect()->route('admin.tenants.edit', $tenant)->with('status', 'Skema komisi baru berhasil dijadwalkan.');
+        return redirect()->route('admin.tenants.show', $tenant)->with('status', 'Skema komisi baru berhasil dijadwalkan.');
     }
 }

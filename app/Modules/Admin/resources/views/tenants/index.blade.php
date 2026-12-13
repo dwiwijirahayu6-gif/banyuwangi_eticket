@@ -13,7 +13,7 @@
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
             <h1 class="text-2xl font-bold text-zinc-900 dark:text-zinc-100">Daftar Destinasi &amp; Tenant</h1>
-            <p class="text-sm text-zinc-500">Kelola seluruh mitra pengelola wisata, destinasi, akun admin tenant, dan status operasional.</p>
+            <p class="text-sm text-zinc-500">Pantau mitra pengelola wisata, destinasi, akun admin tenant, komisi, dan status aktivasi.</p>
             <p class="mt-1 text-sm text-zinc-500">Tenant mendaftarkan akun dan destinasi secara mandiri.</p>
         </div>
     </div>
@@ -139,9 +139,9 @@
                             {{-- Aksi --}}
                             <td class="px-5 py-4 text-right">
                                 <div class="flex items-center justify-end gap-2">
-                                    <a href="{{ route('admin.tenants.edit', $tenant) }}" 
+                                    <a href="{{ route('admin.tenants.show', $tenant) }}" 
                                        class="px-2.5 py-1.5 rounded-md text-xs font-medium bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 transition">
-                                        Detail &amp; Edit
+                                        Lihat Detail
                                     </a>
 
                                     <form method="POST" action="{{ route('admin.tenants.status', $tenant) }}" class="inline">

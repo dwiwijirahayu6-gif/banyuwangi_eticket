@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Tenant;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -11,22 +13,17 @@ class DashboardRedirectController extends Controller
     {
         $user = $request->user();
 
-        // 1. Jika Super Admin, arahkan ke Admin Dashboard
         if ($user?->role === 'super_admin') {
             return $this->redirectWithFeedback($request, 'admin.dashboard');
         }
 
-        // 2. Tenant admin must only be sent to a tenant linked to their account.
         if ($user?->role === 'tenant_admin') {
-            $tenant = $user->tenant;
-
-            if ($tenant === null) {
-                $tenant = $user->tenantRoles()->with('tenant')->first()?->tenant;
-            }
+            $tenant = $this->resolveTenant($user);
 
             if ($tenant !== null) {
-                $destination = $tenant->destinations()->exists();
-                $route = $destination ? 'tenant.dashboard' : 'tenant.onboarding';
+                $route = $tenant->destinations()->exists()
+                    ? 'tenant.dashboard'
+                    : 'tenant.onboarding';
 
                 return $this->redirectWithFeedback($request, $route, [
                     'tenant' => $tenant->code ?? $tenant->id,
@@ -34,8 +31,23 @@ class DashboardRedirectController extends Controller
             }
         }
 
-        // Customers stay on the public landing page, where login feedback is shown.
+        if ($user?->role === 'field_officer') {
+            $tenant = $this->resolveTenant($user);
+
+            if ($tenant !== null) {
+                return $this->redirectWithFeedback($request, 'tenant.validasi-tiket', [
+                    'tenant' => $tenant->code ?? $tenant->id,
+                ]);
+            }
+        }
+
         return $this->redirectWithFeedback($request, 'home');
+    }
+
+    private function resolveTenant(User $user): ?Tenant
+    {
+        return $user->tenant
+            ?? $user->tenantRoles()->with('tenant')->first()?->tenant;
     }
 
     /**

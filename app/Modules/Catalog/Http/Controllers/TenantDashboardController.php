@@ -14,13 +14,12 @@ use Illuminate\View\View;
 
 class TenantDashboardController extends Controller
 {
-    public function __construct(private LedgerService $ledgerService)
-    {
-    }
+    public function __construct(private LedgerService $ledgerService) {}
 
     public function index(Request $request, Tenant $tenant): View
     {
-        $destination = $tenant->destinations()->first();
+        $destinations = $tenant->destinations()->orderBy('name')->get();
+        $destination = $destinations->first();
 
         // Reservasi milik tenant
         $bookingsBaseQuery = Booking::whereHas('items', fn ($q) => $q->where('tenant_id', $tenant->id));
@@ -93,6 +92,7 @@ class TenantDashboardController extends Controller
         return view('tenant.dashboard', [
             'tenant' => $tenant,
             'destination' => $destination,
+            'destinations' => $destinations,
             'totalTicketsSold' => $totalTicketsSold,
             'totalVisitors' => $totalVisitors,
             'totalReservations' => $totalReservations,

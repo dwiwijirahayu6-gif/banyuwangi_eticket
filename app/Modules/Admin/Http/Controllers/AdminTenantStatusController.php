@@ -15,7 +15,7 @@ final class AdminTenantStatusController extends Controller
 
     public function __invoke(Request $request, Tenant $tenant, ChangeTenantStatus $service): RedirectResponse
     {
-        $this->authorize('update', $tenant);
+        $this->authorize('updateStatus', $tenant);
 
         $data = $request->validate([
             'status' => ['required', 'in:active,inactive,suspended'],

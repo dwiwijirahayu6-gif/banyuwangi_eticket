@@ -21,7 +21,7 @@ final class AdminBankAccountController extends Controller
     {
         $this->service->store($tenant, $request->validated());
 
-        return redirect()->route('admin.tenants.edit', $tenant)->with('status', 'Rekening ditambahkan (menunggu verifikasi).');
+        return redirect()->route('admin.tenants.show', $tenant)->with('status', 'Rekening ditambahkan (menunggu verifikasi).');
     }
 
     public function verify(Request $request, Tenant $tenant, TenantBankAccount $account): RedirectResponse
@@ -31,7 +31,7 @@ final class AdminBankAccountController extends Controller
 
         $this->service->verify($account, $request->boolean('approve'));
 
-        return redirect()->route('admin.tenants.edit', $tenant)->with('status', 'Status rekening diperbarui.');
+        return redirect()->route('admin.tenants.show', $tenant)->with('status', 'Status rekening diperbarui.');
     }
 
     public function makePrimary(Tenant $tenant, TenantBankAccount $account): RedirectResponse
@@ -41,6 +41,6 @@ final class AdminBankAccountController extends Controller
 
         $this->service->makePrimary($account);
 
-        return redirect()->route('admin.tenants.edit', $tenant)->with('status', 'Rekening utama diperbarui.');
+        return redirect()->route('admin.tenants.show', $tenant)->with('status', 'Rekening utama diperbarui.');
     }
 }

@@ -4,15 +4,14 @@ namespace App\Modules\Admin\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\CommissionScheme;
-use App\Models\Destination;
 use App\Models\Tenant;
 use App\Models\TenantBankAccount;
+use App\Models\TicketType;
 use App\Models\UserTenantRole;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 final class AdminTenantController extends Controller
 {
@@ -51,11 +50,18 @@ final class AdminTenantController extends Controller
         return view('admin::tenants.index', compact('tenants'));
     }
 
-    public function edit(Tenant $tenant): View
+    public function show(Tenant $tenant): View
     {
-        $this->authorize('update', $tenant);
+        $this->authorize('view', $tenant);
 
-        $tenant->load('destination');
+        $tenant->load(['destination', 'visitSlots' => fn ($q) => $q->orderByDesc('visit_date')->limit(5)]);
+
+        $ticketTypes = TicketType::query()
+            ->withoutGlobalScope('tenant')
+            ->where('tenant_id', $tenant->id)
+            ->orderBy('name')
+            ->get();
+
         $members = UserTenantRole::with('user')->where('tenant_id', $tenant->id)->get();
         $adminUsers = $tenant->users()->where('role', 'tenant_admin')->get();
 
@@ -71,49 +77,21 @@ final class AdminTenantController extends Controller
             ->orderByDesc('is_primary')
             ->get();
 
-        return view('admin::tenants.edit', compact('tenant', 'members', 'adminUsers', 'commissions', 'activeCommission', 'bankAccounts'));
+        return view('admin::tenants.show', compact(
+            'tenant',
+            'ticketTypes',
+            'members',
+            'adminUsers',
+            'commissions',
+            'activeCommission',
+            'bankAccounts'
+        ));
     }
 
     public function update(Request $request, Tenant $tenant): RedirectResponse
     {
         $this->authorize('update', $tenant);
 
-        $validated = $request->validate([
-            'destination_name' => ['required', 'string', 'max:255'],
-            'location' => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string'],
-            'operating_hours' => ['nullable', 'string', 'max:255'],
-            'facilities' => ['nullable', 'string'],
-            'safety_guidelines' => ['nullable', 'string'],
-            'image' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
-        ]);
-
-        $destination = $tenant->destination;
-        if (! $destination) {
-            $destination = new Destination;
-            $destination->tenant_id = $tenant->id;
-            $destination->slug = Str::slug($validated['destination_name']);
-        }
-
-        if ($request->hasFile('image')) {
-            $destination->image = 'storage/'.$request->file('image')->store('destinations', 'public');
-        }
-
-        $destination->name = $validated['destination_name'];
-        $destination->location = $validated['location'];
-        $destination->description = $validated['description'];
-        if ($request->filled('operating_hours')) {
-            $destination->operating_hours = $validated['operating_hours'];
-        }
-        $destination->facilities = $validated['facilities'] ?? null;
-        $destination->safety_guidelines = $validated['safety_guidelines'] ?? null;
-        $destination->save();
-
-        $tenant->update([
-            'name' => 'Pengelola '.$validated['destination_name'],
-        ]);
-
-        return redirect()->route('admin.tenants.edit', $tenant)
-            ->with('status', 'Informasi destinasi wisata berhasil diperbarui.');
+        abort(403, 'Super Admin tidak diperbolehkan mengubah profil atau data operasional tenant.');
     }
 }

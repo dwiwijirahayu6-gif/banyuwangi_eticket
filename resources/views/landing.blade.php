@@ -187,9 +187,16 @@
                 <!-- Gradient Overlay -->
                 <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent"></div>
 
-                <!-- Label Jam Operasional --> 
-                <div class="absolute top-3 right-3 bg-black/50 backdrop-blur-md text-white text-[10px] px-2.5 py-1 rounded-full border border-white/20">
-                    {{ $dest->operating_hours }}
+                <!-- Label Jam Operasional & Status --> 
+                <div class="absolute top-3 right-3 flex flex-col items-end gap-1">
+                    @if ($dest->isTemporarilyClosed())
+                        <span class="bg-rose-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm">
+                            TUTUP SEMENTARA
+                        </span>
+                    @endif
+                    <div class="bg-black/50 backdrop-blur-md text-white text-[10px] px-2.5 py-1 rounded-full border border-white/20">
+                        {{ $dest->operating_hours }}
+                    </div>
                 </div>
 
                 <!-- Informasi di Bagian Bawah Kartu -->
@@ -200,9 +207,15 @@
                     <p class="text-xs text-slate-300 font-medium">Banyuwangi</p>
                     <div class="pt-2 flex justify-between items-center">
                         <span class="text-[11px] text-slate-400">Pengelola: {{ $dest->tenant->name ?? 'Dinas' }}</span>
-                     <a href="{{ route('destinations.show', $dest) }}" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 py-1.5 rounded-lg font-semibold shadow-sm transition">
-                   Pesan Tiket
-                    </a>
+                        @if ($dest->isTemporarilyClosed())
+                            <a href="{{ route('destinations.show', $dest) }}" class="bg-slate-600/90 text-slate-200 text-xs px-3 py-1.5 rounded-lg font-semibold shadow-sm transition">
+                                Tutup Sementara
+                            </a>
+                        @else
+                            <a href="{{ route('destinations.show', $dest) }}" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 py-1.5 rounded-lg font-semibold shadow-sm transition">
+                                Pesan Tiket
+                            </a>
+                        @endif
                     </div>
                 </div>
             </div>

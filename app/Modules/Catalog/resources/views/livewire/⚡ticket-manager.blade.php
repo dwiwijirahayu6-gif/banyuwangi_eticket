@@ -11,6 +11,7 @@ use App\Modules\Catalog\Services\TicketStockService;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -33,6 +34,7 @@ new class extends Component
     public int $basePrice = 25000;
     public int $prepMinutes = 5;
     public int $stockQty = 100;
+    public bool $isAvailable = true;
 
     /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
     public $photo = null;
@@ -71,7 +73,7 @@ new class extends Component
         $isMember = UserTenantRole::query()
             ->where('user_id', $user->id)
             ->where('tenant_id', $tenant->id)
-            ->exists();
+            ->exists() || (! empty($user->tenant_id) && (int) $user->tenant_id === (int) $tenant->id);
 
         abort_unless($isMember, 403);
 
@@ -93,6 +95,8 @@ new class extends Component
     {
         return [
             'Tiket Masuk',
+            'Tiket Wisatawan Lokal',
+            'Tiket Wisatawan Mancanegara',
             'Tiket Terusan',
             'Tiket Anak',
             'Tiket Mancanegara',
@@ -136,6 +140,7 @@ new class extends Component
             'basePrice' => ['required', 'integer', 'min:1'],
             'prepMinutes' => ['required', 'integer', 'min:1', 'max:240'],
             'stockQty' => ['required', 'integer', 'min:0'],
+            'isAvailable' => ['required', 'boolean'],
             'photo' => [
                 'nullable',
                 'image',
@@ -156,6 +161,7 @@ new class extends Component
             'basePrice' => 'harga',
             'prepMinutes' => 'waktu siap',
             'stockQty' => 'stok',
+            'isAvailable' => 'status ketersediaan',
             'photo' => 'foto',
         ];
     }
@@ -166,6 +172,8 @@ new class extends Component
      */
     public function createTicket(): void
     {
+        Gate::authorize('create', TicketType::class);
+
         $data = $this->validate($this->ticketRules());
 
         $destination = Destination::query()
@@ -175,7 +183,6 @@ new class extends Component
 
         $photoStore = app(TicketPhotoStore::class);
 
-        // Simpan foto baru jika pengguna mengunggah foto.
         $photoPath = null;
 
         if ($this->photo) {
@@ -201,17 +208,13 @@ new class extends Component
                     'description' => $data['description'] ?: null,
                     'price' => $data['basePrice'],
                     'prep_minutes' => $data['prepMinutes'],
-
-                    // Stok awal dimulai dari 0.
                     'stock_qty' => 0,
-
-                    'is_available' => true,
+                    'is_available' => (bool) $data['isAvailable'],
                     'photo_path' => $photoPath,
                 ]);
 
                 $ticket->save();
 
-                // Catat stok awal melalui service.
                 if ((int) $data['stockQty'] > 0) {
                     app(TicketStockService::class)->setQuantity(
                         $ticket,
@@ -222,12 +225,13 @@ new class extends Component
                 }
             });
         } catch (\Throwable $exception) {
-            // Bersihkan foto jika penyimpanan database gagal.
             if ($photoPath !== null) {
                 $photoStore->delete($photoPath);
             }
 
-            throw $exception;
+            session()->flash('error', 'Gagal menambahkan tiket: '.$exception->getMessage());
+
+            return;
         }
 
         $this->resetForm();
@@ -249,6 +253,7 @@ new class extends Component
     public function edit(int $ticketId): void
     {
         $ticket = TicketType::query()->findOrFail($ticketId);
+        Gate::authorize('view', $ticket);
 
         $this->editingId = $ticket->id;
         $this->name = $ticket->name;
@@ -258,6 +263,7 @@ new class extends Component
         $this->basePrice = (int) $ticket->price;
         $this->prepMinutes = (int) $ticket->prep_minutes;
         $this->stockQty = (int) $ticket->stock_qty;
+        $this->isAvailable = (bool) $ticket->is_available;
         $this->photo = null;
     }
 
@@ -266,35 +272,28 @@ new class extends Component
      */
     public function updateTicket(): void
     {
-        // 1. Validasi input.
         $data = $this->validate($this->ticketRules());
 
-        // 2. Ambil tiket yang sedang diedit.
         $ticket = TicketType::query()
             ->findOrFail((int) $this->editingId);
+        Gate::authorize('update', $ticket);
 
-        // 3. Pastikan destinasi milik tenant aktif.
         $destination = Destination::query()
             ->withoutGlobalScope('tenant')
             ->where('tenant_id', $this->tenantId)
             ->findOrFail($data['destinationId']);
 
-        // 4. Simpan data lama untuk audit.
         $before = $ticket->only([
             'name',
             'price',
             'prep_minutes',
             'destination_id',
             'category',
+            'is_available',
         ]);
 
         $photoStore = app(TicketPhotoStore::class);
-
-        // 5. Simpan lokasi foto lama.
         $oldPhotoPath = $ticket->photo_path;
-
-        // 6. Simpan foto pengganti terlebih dahulu.
-        // Foto lama tidak dihapus pada tahap ini.
         $newPhotoPath = null;
 
         if ($this->photo) {
@@ -305,7 +304,6 @@ new class extends Component
         }
 
         try {
-            // 7. Simpan perubahan dalam transaksi database.
             DB::transaction(function () use (
                 $ticket,
                 $destination,
@@ -315,22 +313,17 @@ new class extends Component
             ): void {
                 $ticketData = [
                     'destination_id' => $destination->id,
-                    'name' => $data['name'],
+                    'name' => $data['name'] ?: $data['category'],
                     'category' => $data['category'],
                     'description' => $data['description'] ?: null,
                     'price' => $data['basePrice'],
                     'prep_minutes' => $data['prepMinutes'],
-
-                    // Gunakan foto baru jika ada.
-                    // Jika tidak ada, pertahankan foto lama.
+                    'is_available' => (bool) $data['isAvailable'],
                     'photo_path' => $newPhotoPath ?? $ticket->photo_path,
                 ];
 
-                // Simpan data utama tiket.
-                // Stok tidak diperbarui langsung di sini.
                 $ticket->forceFill($ticketData)->save();
 
-                // 8. Perbarui stok melalui service.
                 app(TicketStockService::class)->setQuantity(
                     $ticket,
                     (int) $data['stockQty'],
@@ -338,7 +331,6 @@ new class extends Component
                     'Penyesuaian kuota melalui form edit tiket'
                 );
 
-                // 9. Catat perubahan data tiket.
                 app(AuditLogger::class)->record(
                     'ticket_type',
                     $ticket->id,
@@ -350,29 +342,27 @@ new class extends Component
                         'prep_minutes',
                         'destination_id',
                         'category',
+                        'is_available',
                     ]),
                     $this->tenantId
                 );
             });
         } catch (\Throwable $exception) {
-            // Jika transaksi gagal, hapus foto baru.
-            // Foto lama tetap dipertahankan.
             if ($newPhotoPath !== null) {
                 $photoStore->delete($newPhotoPath);
             }
 
-            throw $exception;
+            session()->flash('error', 'Gagal memperbarui tiket: '.$exception->getMessage());
+
+            return;
         }
 
-        // 10. Hapus foto lama hanya setelah transaksi berhasil.
         if ($newPhotoPath !== null && $oldPhotoPath !== null) {
             $photoStore->delete($oldPhotoPath);
         }
 
-        // 11. Bersihkan form.
         $this->resetForm();
 
-        // 12. Berikan notifikasi.
         session()->flash(
             'status',
             'Tiket berhasil diperbarui.'
@@ -390,6 +380,7 @@ new class extends Component
     public function deleteTicket(int $ticketId): void
     {
         $ticket = TicketType::query()->findOrFail($ticketId);
+        Gate::authorize('delete', $ticket);
 
         $ticket->delete();
 
@@ -406,13 +397,18 @@ new class extends Component
 
         session()->flash(
             'status',
-            "Tiket {$ticket->name} berhasil dihapus."
+            "Tiket {$ticket->name} berhasil dihapus. Riwayat transaksi sebelumnya tetap terjaga."
         );
     }
 
     public function deleteMenu(int $ticketId): void
     {
         $this->deleteTicket($ticketId);
+    }
+
+    public function startCreate(): void
+    {
+        $this->resetForm();
     }
 
     public function cancelEdit(): void
@@ -431,9 +427,12 @@ new class extends Component
             'basePrice',
             'prepMinutes',
             'stockQty',
+            'isAvailable',
             'photo',
             'editingId',
         ]);
+
+        $this->isAvailable = true;
 
         $this->resetValidation();
 
@@ -446,11 +445,15 @@ new class extends Component
     public function toggle(int $ticketId): void
     {
         $ticket = TicketType::query()->findOrFail($ticketId);
+        Gate::authorize('update', $ticket);
 
-        app(TicketStockService::class)
+        $updated = app(TicketStockService::class)
             ->toggleAvailability($ticket);
 
         unset($this->tickets);
+
+        $statusLabel = $updated->is_available ? 'Tersedia' : 'Nonaktif';
+        session()->flash('status', "Status tiket {$updated->name} diubah menjadi {$statusLabel}.");
     }
 
     /**
@@ -459,14 +462,21 @@ new class extends Component
     public function restock(int $ticketId, int $delta = 10): void
     {
         $ticket = TicketType::query()->findOrFail($ticketId);
+        Gate::authorize('update', $ticket);
 
-        app(TicketStockService::class)->adjust(
-            $ticket,
-            $delta,
-            'restock',
-            (string) Str::uuid(),
-            'manual restock kuota'
-        );
+        try {
+            $updated = app(TicketStockService::class)->adjust(
+                $ticket,
+                $delta,
+                'restock',
+                (string) Str::uuid(),
+                'manual restock kuota'
+            );
+
+            session()->flash('status', "Kuota tiket {$updated->name} berhasil ditambah +{$delta}.");
+        } catch (\Throwable $exception) {
+            session()->flash('error', 'Gagal menambah kuota: '.$exception->getMessage());
+        }
 
         unset($this->tickets);
     }
@@ -475,17 +485,33 @@ new class extends Component
 
 <div class="space-y-6">
     @if (session('status'))
-        <div class="rounded-lg bg-green-100 px-4 py-2 text-sm text-green-800 dark:bg-green-900/40 dark:text-green-300">
+        <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
             {{ session('status') }}
         </div>
     @endif
 
-    <section class="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-        <h2 class="font-semibold">
-            {{ $editingId ? 'Ubah Tiket' : 'Tambah Jenis Tiket' }}
-        </h2>
+    @if (session('error'))
+        <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            {{ session('error') }}
+        </div>
+    @endif
 
-        <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <h2 class="font-bold text-slate-900">
+                {{ $editingId ? 'Ubah Tiket' : 'Tambah Jenis Tiket' }}
+            </h2>
+
+            <button
+                type="button"
+                wire:click="startCreate"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition cursor-pointer"
+            >
+                + Tambah Tiket
+            </button>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
                 <x-input name="name" label="Nama Tiket" wire:model="name" />
                 @error('name')
@@ -561,6 +587,25 @@ new class extends Component
             <div>
                 <x-input name="stockQty" label="Kuota / Stok Harian" type="number" wire:model="stockQty" />
                 @error('stockQty')
+                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="flex flex-col gap-1 sm:col-span-2">
+                <label for="isAvailable" class="text-sm font-medium text-zinc-700 dark:text-zinc-200">
+                    Status Ketersediaan Tiket
+                </label>
+
+                <select
+                    id="isAvailable"
+                    wire:model="isAvailable"
+                    class="min-h-11 rounded-lg border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-600 dark:bg-zinc-800"
+                >
+                    <option value="1">Tersedia (Aktif Dijual)</option>
+                    <option value="0">Nonaktif (Tidak Dijual Sementara)</option>
+                </select>
+
+                @error('isAvailable')
                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                 @enderror
             </div>

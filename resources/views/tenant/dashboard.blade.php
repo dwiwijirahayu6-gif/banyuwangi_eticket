@@ -45,10 +45,17 @@ $tenant = \App\Models\Tenant::where('code', (string)($tenant ?? ''))->first()
                     @endif
 
                     <div>
-                        <div class="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700 mb-1.5">
-                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                            Destinasi Operasional
-                        </div>
+                        @if ($destination && $destination->isTemporarilyClosed())
+                            <div class="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 mb-1.5">
+                                <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
+                                Tutup Sementara
+                            </div>
+                        @else
+                            <div class="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700 mb-1.5">
+                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                                Destinasi Operasional
+                            </div>
+                        @endif
 
                         <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">
                             {{ $destination->name ?? $tenant->display_name }}
@@ -96,6 +103,70 @@ $tenant = \App\Models\Tenant::where('code', (string)($tenant ?? ''))->first()
 
             </div>
         </div>
+
+        {{-- Kontrol Status Operasional Destinasi (Buka / Tutup Sementara) --}}
+        @php
+            $managedDestinations = ($destinations ?? collect())->isNotEmpty()
+                ? $destinations
+                : ($destination ? collect([$destination]) : collect());
+        @endphp
+
+        @if ($managedDestinations->isNotEmpty())
+            <div class="space-y-3">
+                @foreach ($managedDestinations as $opDestination)
+                    @php
+                        $isClosed = $opDestination->isTemporarilyClosed();
+                    @endphp
+                    <div class="rounded-2xl border {{ $isClosed ? 'border-rose-200 bg-rose-50/70' : 'border-emerald-200 bg-emerald-50/60' }} p-5 shadow-xs">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div class="space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-xs font-extrabold uppercase tracking-wider {{ $isClosed ? 'text-rose-800' : 'text-emerald-800' }}">
+                                        STATUS OPERASIONAL: {{ $isClosed ? 'TUTUP SEMENTARA' : 'BUKA' }}
+                                    </span>
+                                    @if ($managedDestinations->count() > 1)
+                                        <span class="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200">
+                                            {{ $opDestination->name }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <p class="text-sm {{ $isClosed ? 'text-rose-700' : 'text-emerald-700' }}">
+                                    @if ($isClosed)
+                                        Maaf, destinasi sedang tutup sementara dan belum menerima pemesanan tiket.
+                                    @else
+                                        Destinasi sedang beroperasi dan menerima pemesanan tiket.
+                                    @endif
+                                </p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <form method="POST" action="{{ route('tenant.destinasi.operational-status', ['tenant' => $tenant->code]) }}">
+                                    @csrf
+                                    <input type="hidden" name="destination_id" value="{{ $opDestination->id }}">
+                                    <input type="hidden" name="operational_status" value="open">
+                                    <button type="submit"
+                                        @disabled(! $isClosed)
+                                        class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition {{ ! $isClosed ? 'bg-emerald-600 text-white opacity-60 cursor-not-allowed' : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs cursor-pointer' }}">
+                                        <span>Buka</span>
+                                    </button>
+                                </form>
+
+                                <form method="POST" action="{{ route('tenant.destinasi.operational-status', ['tenant' => $tenant->code]) }}">
+                                    @csrf
+                                    <input type="hidden" name="destination_id" value="{{ $opDestination->id }}">
+                                    <input type="hidden" name="operational_status" value="closed">
+                                    <button type="submit"
+                                        @disabled($isClosed)
+                                        class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition {{ $isClosed ? 'bg-rose-600 text-white opacity-60 cursor-not-allowed' : 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-100 cursor-pointer' }}">
+                                        <span>Tutup Sementara</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
 
         {{-- Statistik Utama (8 KPI Cards) --}}
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

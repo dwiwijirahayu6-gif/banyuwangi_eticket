@@ -132,6 +132,7 @@ public function categories(): \Illuminate\Support\Collection
         @php($firstTicket = $tickets->first())
         @php($dest = $firstTicket->destination)
         @php($tenant = $firstTicket->tenant)
+        @php($isTemporarilyClosed = $dest ? $dest->isTemporarilyClosed() : false)
         @php($isOpen = $dest ? $dest->isOpen() : true)
 
         <section wire:key="group-{{ $dest ? $dest->id : $tenant->id }}" data-test="tenant-group">
@@ -140,16 +141,24 @@ public function categories(): \Illuminate\Support\Collection
                     <h2 class="text-sm font-extrabold uppercase tracking-wide">{{ $dest ? $dest->name : $tenant->display_name }}</h2>
                     <p class="text-xs text-zinc-500">{{ $tenant->display_name }}</p>
                 </div>
-                @if ($isOpen)
+                @if ($isTemporarilyClosed)
+                    <span class="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-700">Tutup Sementara</span>
+                @elseif ($isOpen)
                     <span class="text-xs font-semibold text-red-600">Antrean {{ $wait->label($dest ?? $tenant) }}</span>
                 @else
                     <span class="text-xs font-semibold text-zinc-500">Tutup · Buka pukul {{ $dest ? $dest->opensAtToday() : '08.00' }}</span>
                 @endif
             </div>
 
+            @if ($isTemporarilyClosed)
+                <div class="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                    Maaf, destinasi wisata ini sedang tutup sementara dan belum menerima pemesanan tiket.
+                </div>
+            @endif
+
             <ul class="divide-y divide-zinc-200 dark:divide-zinc-800">
                 @foreach ($tickets as $ticket)
-                    @php($sellable = $isOpen && $ticket->is_available && $ticket->stock_qty > 0)
+                    @php($sellable = ! $isTemporarilyClosed && $isOpen && $ticket->is_available && $ticket->stock_qty > 0)
                     <li wire:key="ticket-{{ $ticket->id }}" @class(['flex items-center gap-3 py-3', 'opacity-50' => ! $sellable]) data-sellable="{{ $sellable ? '1' : '0' }}">
                         @if ($ticket->photoUrl())
                             <img src="{{ $ticket->photoUrl() }}" alt="" class="size-14 shrink-0 rounded object-cover">

@@ -16,6 +16,11 @@ final class CheckoutException extends RuntimeException
         return new self('Ada jenis tiket yang tidak dapat dipesan. Perbarui keranjang lalu coba lagi.');
     }
 
+    public static function destinationClosed(): self
+    {
+        return new self('Maaf, destinasi wisata ini sedang tutup sementara dan belum menerima pemesanan tiket.');
+    }
+
     public static function insufficientStock(): self
     {
         return new self('Kuota tiket berubah saat checkout. Perbarui keranjang lalu coba lagi.');

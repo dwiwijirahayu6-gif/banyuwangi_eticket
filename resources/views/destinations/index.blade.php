@@ -19,10 +19,21 @@
                             <h2 class="text-lg font-bold text-slate-900">{{ $destination->name }}</h2>
                             <p class="text-xs text-slate-500">Pengelola: {{ $destination->tenant->name ?? 'Dinas Pariwisata' }}</p>
                         </div>
-                        <span class="text-[11px] bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">Buka {{ $destination->operating_hours }}</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if ($destination->isTemporarilyClosed())
+                                <span class="text-[11px] font-bold bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full">Tutup Sementara</span>
+                            @endif
+                            <span class="text-[11px] bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">Buka {{ $destination->operating_hours }}</span>
+                        </div>
                     </div>
 
                     <p class="text-sm text-slate-600">{{ $destination->description }}</p>
+
+                    @if ($destination->isTemporarilyClosed())
+                        <div class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                            Maaf, destinasi wisata ini sedang tutup sementara dan belum menerima pemesanan tiket.
+                        </div>
+                    @endif
 
                     <ul class="divide-y divide-slate-100 border border-slate-100 rounded-xl">
                         @forelse ($destination->ticketTypes as $type)
@@ -35,7 +46,18 @@
                         @endforelse
                     </ul>
 
-                    <a href="{{ route('destinations.show', $destination) }}" class="inline-block bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-full transition">Pesan Tiket</a>
+                    @if ($destination->isTemporarilyClosed())
+                        <div class="flex flex-wrap items-center gap-3">
+                            <button type="button" disabled class="inline-block bg-slate-200 text-slate-500 text-xs font-semibold px-4 py-2 rounded-full cursor-not-allowed">
+                                Pemesanan Ditutup Sementara
+                            </button>
+                            <a href="{{ route('destinations.show', $destination) }}" class="text-xs font-semibold text-slate-600 hover:text-slate-900 underline">
+                                Lihat Detail Destinasi
+                            </a>
+                        </div>
+                    @else
+                        <a href="{{ route('destinations.show', $destination) }}" class="inline-block bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-full transition">Pesan Tiket</a>
+                    @endif
                 </div>
             </div>
         @empty

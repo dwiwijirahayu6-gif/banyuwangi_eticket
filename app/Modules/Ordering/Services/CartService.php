@@ -3,9 +3,7 @@
 namespace App\Modules\Ordering\Services;
 
 use App\Models\CustomerSession;
-use App\Models\Tenant;
 use App\Models\TicketType;
-use App\Models\VisitSlot;
 use App\Modules\Ordering\Data\CartLine;
 use App\Modules\Ordering\Data\CartView;
 use App\Modules\Ordering\Exceptions\CartException;
@@ -14,8 +12,11 @@ use Illuminate\Support\Facades\Redis;
 final class CartService
 {
     private const KEY_PREFIX = 'cart:';
+
     private const MAX_QTY_PER_LINE = 10;
+
     private const MAX_LINES = 20;
+
     private const FALLBACK_TTL_SECONDS = 14400; // 4 jam
 
     /**
@@ -29,11 +30,18 @@ final class CartService
 
         $ticketType = TicketType::query()
             ->withoutGlobalScope('tenant')
-            ->with('tenant:id,display_name,status')
+            ->with([
+                'tenant:id,display_name,status',
+                'destination:id,name,slug,operational_status',
+            ])
             ->find($ticketTypeId);
 
-        if ($ticketType === null || $ticketType->tenant?->status !== 'active') {
+        if ($ticketType === null || $ticketType->tenant?->status !== 'active' || ! $ticketType->is_available) {
             throw CartException::ticketNotOrderable();
+        }
+
+        if ($ticketType->destination?->isTemporarilyClosed()) {
+            throw CartException::destinationClosed();
         }
 
         $lineKey = $this->lineKey($ticketTypeId, $visitDate, $note);
@@ -100,7 +108,10 @@ final class CartService
 
         $ticketTypes = TicketType::query()
             ->withoutGlobalScope('tenant')
-            ->with('tenant:id,display_name,status')
+            ->with([
+                'tenant:id,display_name,status',
+                'destination:id,name,slug,operational_status',
+            ])
             ->whereIn('id', array_column($items, 'ticket_type_id'))
             ->get()
             ->keyBy('id');
@@ -136,7 +147,14 @@ final class CartService
             && $ticketType->tenant !== null
             && $ticketType->tenant->status === 'active';
 
-        if ($ticketType === null || ! $tenantActive) {
+        $destinationClosed = $ticketType !== null
+            && $ticketType->destination !== null
+            && $ticketType->destination->isTemporarilyClosed();
+
+        if ($destinationClosed) {
+            $issues[] = 'destination_closed';
+            $available = false;
+        } elseif ($ticketType === null || ! $tenantActive || ! $ticketType->is_available) {
             $issues[] = 'ticket_unavailable';
             $available = false;
         }
@@ -153,7 +171,8 @@ final class CartService
             lineKey: (string) $item['line_key'],
             ticketTypeId: (int) $item['ticket_type_id'],
             tenantId: (int) $item['tenant_id'],
-            destinationName: $ticketType?->tenant->display_name ?? (string) $item['destination_name'],
+            visitSlotId: (int) ($item['visit_slot_id'] ?? 0),
+            destinationName: $ticketType?->destination?->name ?? $ticketType?->tenant->display_name ?? (string) $item['destination_name'],
             ticketTypeName: $ticketType?->name ?? (string) $item['ticket_type_name'],
             visitDate: (string) $item['visit_date'],
             quantity: $quantity,

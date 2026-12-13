@@ -11,6 +11,11 @@ final class CartException extends RuntimeException
         return new self('Tiket wisata tidak tersedia untuk dipesan.');
     }
 
+    public static function destinationClosed(): self
+    {
+        return new self('Maaf, destinasi wisata ini sedang tutup sementara dan belum menerima pemesanan tiket.');
+    }
+
     public static function invalidQuantity(): self
     {
         return new self('Jumlah tiket tidak valid.');

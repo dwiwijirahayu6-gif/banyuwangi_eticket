@@ -20,6 +20,7 @@ class DestinationApiController extends Controller
                 'description',
                 'location',
                 'operating_hours',
+                'operational_status',
                 'facilities',
                 'safety_guidelines',
                 'gallery',

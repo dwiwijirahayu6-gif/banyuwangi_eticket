@@ -7,10 +7,14 @@ use App\Services\BookingService;
 
 class DestinationController extends Controller
 {
-    // Halaman "Informasi Tiket": harga, jam buka, dan ketentuan semua destinasi.
+    // Halaman "Informasi Tiket": harga, jam buka, dan ketentuan semua destinasi aktif.
     public function index()
     {
-        $destinations = Destination::with(['tenant', 'ticketTypes'])->orderBy('name')->get();
+        $destinations = Destination::query()
+            ->whereHas('tenant', fn ($q) => $q->where('status', 'active'))
+            ->with(['tenant', 'ticketTypes'])
+            ->orderBy('name')
+            ->get();
 
         return view('destinations.index', [
             'destinations' => $destinations,

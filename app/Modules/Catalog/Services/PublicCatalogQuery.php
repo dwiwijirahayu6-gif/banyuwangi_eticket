@@ -48,7 +48,7 @@ final class PublicCatalogQuery
             ->when($destination !== null, fn ($query) => $query->where('destination_id', $destination->id))
             ->when($tenantId !== null, fn ($query) => $query->where('tenant_id', $tenantId))
             ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
-            ->with(['tenant:id,name,code', 'destination:id,name,slug,operating_hours'])
+            ->with(['tenant:id,name,code', 'destination:id,name,slug,operating_hours,operational_status'])
             ->orderBy('name')
             ->paginate(16)
             ->withQueryString();
@@ -78,7 +78,7 @@ final class PublicCatalogQuery
                         ->orWhereHas('tenant', fn ($t) => $t->where('name', 'like', $like));
                 });
             })
-            ->with(['tenant:id,name,code', 'destination:id,name,slug,operating_hours'])
+            ->with(['tenant:id,name,code', 'destination:id,name,slug,operating_hours,operational_status'])
             ->orderBy('destination_id')
             ->orderBy('name')
             ->get();
@@ -123,6 +123,6 @@ final class PublicCatalogQuery
         return Destination::query()
             ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
             ->orderBy('name')
-            ->get(['id', 'name', 'slug', 'operating_hours', 'tenant_id']);
+            ->get(['id', 'name', 'slug', 'operating_hours', 'operational_status', 'tenant_id']);
     }
 }

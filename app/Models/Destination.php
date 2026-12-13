@@ -11,6 +11,10 @@ class Destination extends Model
 {
     use HasFactory;
 
+    public const OPERATIONAL_OPEN = 'open';
+
+    public const OPERATIONAL_CLOSED = 'closed';
+
     protected $guarded = [];
 
     public const UPDATED_AT = null;
@@ -37,8 +41,27 @@ class Destination extends Model
         return $this->hasMany(Gate::class);
     }
 
+    public function isTemporarilyClosed(): bool
+    {
+        return ($this->operational_status ?? self::OPERATIONAL_OPEN) === self::OPERATIONAL_CLOSED;
+    }
+
+    public function isOperationalOpen(): bool
+    {
+        return ! $this->isTemporarilyClosed();
+    }
+
+    public function operationalStatusLabel(): string
+    {
+        return $this->isTemporarilyClosed() ? 'Tutup Sementara' : 'Buka';
+    }
+
     public function isOpen(): bool
     {
+        if ($this->isTemporarilyClosed()) {
+            return false;
+        }
+
         $timeRange = $this->operatingTimeRange();
 
         if ($timeRange === null) {

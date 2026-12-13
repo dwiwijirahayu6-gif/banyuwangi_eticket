@@ -3,11 +3,7 @@
 namespace App\Modules\Admin\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\Destination;
 use App\Models\Gate;
-use App\Modules\Admin\Services\QrCodeSvg;
-use App\Modules\Admin\Services\QrTokenService; // Tambahan Import
-use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,62 +12,31 @@ final class AdminGateController extends Controller
 {
     use AuthorizesRequests;
 
-    // Tambahkan QrCodeSvg di construct
-    public function __construct(
-        private QrTokenService $qr,
-        private QrCodeSvg $svg
-    ) {}
-
-    public function index(): View
+    public function index(): never
     {
         $this->authorize('viewAny', Gate::class);
 
-        // Ambil semua gerbang dari semua destinasi
-        $gates = Gate::with('destination')->orderBy('id', 'desc')->get();
-        $destinations = Destination::all();
-
-        return view('admin::gates.index', compact('gates', 'destinations'));
+        abort(403, 'Pengelolaan gerbang tiket dan QR Code telah dipindahkan ke dashboard Admin Tenant.');
     }
 
     public function store(Request $request): RedirectResponse
     {
         $this->authorize('create', Gate::class);
 
-        $data = $request->validate([
-            'destination_id' => ['required', 'exists:destinations,id'],
-            'code' => ['required', 'alpha_dash', 'max:30'],
-            'label' => ['required', 'string', 'max:60'],
-            'zone' => ['nullable', 'string', 'max:60'],
-        ]);
-
-        (new Gate)->forceFill([
-            'destination_id' => $data['destination_id'],
-            'code' => $data['code'],
-            'label' => $data['label'],
-            'zone' => $data['zone'] ?? null,
-            'status' => 'active',
-        ])->save();
-
-        return redirect()->route('admin.gates.index')->with('status', 'Gerbang berhasil dibuat.');
+        abort(403, 'Pengelolaan gerbang tiket dan QR Code telah dipindahkan ke dashboard Admin Tenant.');
     }
 
     public function rotate(Gate $gate): RedirectResponse
     {
         $this->authorize('rotateQr', $gate);
-        $plain = $this->qr->rotate($gate);
 
-        return redirect()->route('admin.gates.qr', $gate)->with('qr_plain', $plain);
+        abort(403, 'Pengelolaan gerbang tiket dan QR Code telah dipindahkan ke dashboard Admin Tenant.');
     }
 
-    public function qr(Gate $gate): View
+    public function qr(Gate $gate): never
     {
-        $this->authorize('rotateQr', $gate);
-        $plain = session('qr_plain');
-        $url = is_string($plain) ? url('/q/'.$plain) : null;
+        $this->authorize('view', $gate);
 
-        // Proses URL menjadi gambar SVG QR Code
-        $svg = $url !== null ? $this->svg->render($url) : null;
-
-        return view('admin::gates.qr', compact('gate', 'plain', 'url', 'svg'));
+        abort(403, 'Pengelolaan gerbang tiket dan QR Code telah dipindahkan ke dashboard Admin Tenant.');
     }
 }

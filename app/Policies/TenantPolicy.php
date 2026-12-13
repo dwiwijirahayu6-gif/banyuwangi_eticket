@@ -7,20 +7,30 @@ use App\Models\User;
 
 class TenantPolicy
 {
-    // Super Admin bisa melihat semua tenant
     public function viewAny(User $user): bool
     {
         return $user->role === 'super_admin';
     }
 
-    // Super Admin bisa membuat tenant baru
-    public function create(User $user): bool
+    public function view(User $user, Tenant $tenant): bool
     {
         return $user->role === 'super_admin';
     }
 
-    // Super Admin bisa update tenant apa saja
+    public function create(User $user): bool
+    {
+        return false;
+    }
+
+    /**
+     * Super Admin tidak diperbolehkan mengubah profil atau data operasional tenant.
+     */
     public function update(User $user, Tenant $tenant): bool
+    {
+        return false;
+    }
+
+    public function updateStatus(User $user, Tenant $tenant): bool
     {
         return $user->role === 'super_admin';
     }

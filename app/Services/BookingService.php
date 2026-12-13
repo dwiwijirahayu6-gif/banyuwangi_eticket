@@ -30,6 +30,13 @@ class BookingService
      */
     public function checkout(Destination $destination, array $data): Booking
     {
+        $freshDestination = Destination::query()->findOrFail($destination->id);
+        if ($freshDestination->isTemporarilyClosed()) {
+            throw new DomainException(
+                'Maaf, destinasi wisata ini sedang tutup sementara dan belum menerima pemesanan tiket.'
+            );
+        }
+
         $this->assertVisitDateIsValid($data['visit_date']);
 
         $quantities = collect($data['quantities'] ?? [])
@@ -57,6 +64,14 @@ class BookingService
             );
         }
 
+        foreach ($ticketTypes as $ticketType) {
+            if (! $ticketType->is_available) {
+                throw new DomainException(
+                    "Tiket {$ticketType->name} sedang dinonaktifkan dan tidak tersedia untuk dipesan."
+                );
+            }
+        }
+
         return DB::transaction(function () use (
             $destination, $data, $quantities, $ticketTypes
         ) {
@@ -64,6 +79,12 @@ class BookingService
             $lockedDestination = Destination::whereKey($destination->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($lockedDestination->isTemporarilyClosed()) {
+                throw new DomainException(
+                    'Maaf, destinasi wisata ini sedang tutup sementara dan belum menerima pemesanan tiket.'
+                );
+            }
 
             $visitSlot = $this->getOrCreateVisitSlot(
                 $lockedDestination,

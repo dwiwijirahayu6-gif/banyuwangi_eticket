@@ -3,7 +3,9 @@
 namespace App\Modules\Catalog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\Destination;
 use App\Models\Tenant;
+use App\Modules\Admin\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -105,5 +107,45 @@ class TenantDestinationController extends Controller
 
         return redirect()->route('tenant.destinasi', ['tenant' => $tenant->code])
             ->with('success', 'Foto galeri berhasil dihapus.');
+    }
+
+    public function updateOperationalStatus(Request $request, Tenant $tenant, AuditLogger $audit): RedirectResponse
+    {
+        $data = $request->validate([
+            'operational_status' => ['required', 'in:open,closed'],
+            'destination_id' => ['nullable', 'integer'],
+        ], [
+            'operational_status.required' => 'Status operasional wajib dipilih.',
+            'operational_status.in' => 'Status operasional tidak valid.',
+        ]);
+
+        $query = $tenant->destinations();
+
+        if (! empty($data['destination_id'])) {
+            $query->whereKey((int) $data['destination_id']);
+        }
+
+        $destination = $query->firstOrFail();
+        $before = $destination->operational_status ?? Destination::OPERATIONAL_OPEN;
+        $after = $data['operational_status'];
+
+        $destination->forceFill([
+            'operational_status' => $after,
+        ])->save();
+
+        $audit->record(
+            'destination',
+            $destination->id,
+            'operational_status_updated',
+            ['operational_status' => $before],
+            ['operational_status' => $after],
+            $tenant->id
+        );
+
+        $message = $after === Destination::OPERATIONAL_CLOSED
+            ? "Status operasional {$destination->name} diubah menjadi TUTUP SEMENTARA. Pemesanan tiket dinonaktifkan."
+            : "Status operasional {$destination->name} diubah menjadi BUKA. Pemesanan tiket telah dibuka kembali.";
+
+        return back()->with('success', $message);
     }
 }

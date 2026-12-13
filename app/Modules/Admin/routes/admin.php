@@ -2,7 +2,6 @@
 
 use App\Modules\Admin\Http\Controllers\AdminBankAccountController;
 use App\Modules\Admin\Http\Controllers\AdminCommissionController;
-use App\Modules\Admin\Http\Controllers\AdminGateController;
 use App\Modules\Admin\Http\Controllers\AdminTenantController;
 use App\Modules\Admin\Http\Controllers\AdminTenantRoleController;
 use App\Modules\Admin\Http\Controllers\AdminTenantStatusController;
@@ -15,10 +14,12 @@ PortalRoutes::admin(function (): void {
     // 1. Route Dashboard Super Admin (Mengarah ke view modular admin::dashboard)
     Route::get('/dashboard', fn () => view('admin::dashboard'))->name('dashboard');
 
-    // 2. Route Manajemen Tenant
+    // 2. Route Pengawasan Tenant (Read-Only Detail, Update Ditolak)
     Route::get('/tenants', [AdminTenantController::class, 'index'])->name('tenants.index');
-    Route::get('/tenants/{tenant}', [AdminTenantController::class, 'edit'])->name('tenants.edit');
-    Route::put('/tenants/{tenant}', [AdminTenantController::class, 'update'])->name('tenants.update');
+    Route::get('/tenants/{tenant}', [AdminTenantController::class, 'show'])->name('tenants.show');
+    Route::match(['put', 'patch'], '/tenants/{tenant}', [AdminTenantController::class, 'update'])
+        ->middleware('can:update,tenant')
+        ->name('tenants.update');
 
     // 3. Route Ubah Status (Aktif/Nonaktif)
     Route::post('/tenants/{tenant}/status', AdminTenantStatusController::class)->name('tenants.status');
@@ -41,10 +42,9 @@ PortalRoutes::admin(function (): void {
     Route::post('/withdrawals/{withdrawal}/reject', [AdminWithdrawalController::class, 'reject'])->name('withdrawals.reject');
     Route::post('/withdrawals/{withdrawal}/disburse', [AdminWithdrawalController::class, 'disburse'])->name('withdrawals.disburse');
 
-    // 7. Route Manajemen Gerbang & QR (Modul 6)
-    Route::get('/gates', [AdminGateController::class, 'index'])->name('gates.index');
-    Route::post('/gates', [AdminGateController::class, 'store'])->name('gates.store');
-    Route::post('/gates/{gate}/rotate', [AdminGateController::class, 'rotate'])->name('gates.rotate');
-    Route::get('/gates/{gate}/qr', [AdminGateController::class, 'qr'])->name('gates.qr');
+    // 7. Pengelolaan Gerbang & QR dipindahkan sepenuhnya ke dashboard masing-masing Admin Tenant
+    Route::match(['get', 'post', 'put', 'patch', 'delete'], '/gates/{any?}', static function (): never {
+        abort(403, 'Pengelolaan gerbang tiket dan QR Code telah dipindahkan ke dashboard masing-masing Admin Tenant.');
+    })->where('any', '.*');
 
 });

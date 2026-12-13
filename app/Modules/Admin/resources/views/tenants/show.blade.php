@@ -1,4 +1,4 @@
-<x-layouts.admin title="Detail &amp; Pengaturan Tenant">
+<x-layouts.admin title="Detail &amp; Pengawasan Tenant">
     @if (session('status'))
         <div class="mb-6 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800 flex items-center gap-2">
             <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -23,7 +23,13 @@
         $destination = $tenant->destination;
     @endphp
 
-    {{-- Header Detail & Aksi Status --}}
+    <div class="mb-4">
+        <a href="{{ route('admin.tenants.index') }}" class="text-xs font-semibold text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">
+            &larr; Kembali ke Daftar Tenant
+        </a>
+    </div>
+
+    {{-- Header Detail & Aksi Status Administratif --}}
     <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white dark:bg-zinc-900 p-6 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-sm">
         <div>
             <div class="flex items-center gap-3 mb-1">
@@ -47,7 +53,7 @@
             <p class="text-xs text-zinc-500 font-mono">Kode Tenant: {{ $tenant->code }} &bull; Terdaftar: {{ $tenant->created_at?->format('d F Y, H:i') ?? '-' }}</p>
         </div>
 
-        {{-- Kontrol Status (Aktif / Nonaktif / Suspend) --}}
+        {{-- Kontrol Status Administratif (Onboarding / Aktivasi / Suspend) --}}
         <div class="flex items-center gap-2">
             @if($tenant->status !== 'active')
                 <form method="POST" action="{{ route('admin.tenants.status', $tenant) }}">
@@ -82,73 +88,114 @@
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {{-- KOLOM KIRI (2 Kolom): EDIT INFORMASI DESTINASI --}}
+        {{-- KOLOM KIRI (2 Kolom): INFORMASI DESTINASI & OPERASIONAL (READ-ONLY) --}}
         <div class="lg:col-span-2 space-y-6">
             <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-zinc-200 dark:border-zinc-800">
+                    <h2 class="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                        Profil Destinasi &amp; Operasional (Read-Only)
+                    </h2>
+                    <span class="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+                        Mode Pengawasan
+                    </span>
+                </div>
+
+                <p class="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300">
+                    Pengelolaan profil destinasi, harga tiket, jenis tiket, dan kuota kunjungan dikelola secara mandiri oleh masing-masing tenant.
+                </p>
+
+                <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div class="rounded-lg border border-zinc-100 dark:border-zinc-800 p-3">
+                        <dt class="text-[11px] font-semibold uppercase text-zinc-500">Nama Tenant</dt>
+                        <dd class="mt-1 font-medium text-zinc-900 dark:text-zinc-100">{{ $tenant->name }}</dd>
+                    </div>
+
+                    <div class="rounded-lg border border-zinc-100 dark:border-zinc-800 p-3">
+                        <dt class="text-[11px] font-semibold uppercase text-zinc-500">Nama Destinasi Wisata</dt>
+                        <dd class="mt-1 font-medium text-zinc-900 dark:text-zinc-100">{{ $destination->name ?? '-' }}</dd>
+                    </div>
+
+                    <div class="rounded-lg border border-zinc-100 dark:border-zinc-800 p-3">
+                        <dt class="text-[11px] font-semibold uppercase text-zinc-500">Lokasi / Alamat</dt>
+                        <dd class="mt-1 text-zinc-800 dark:text-zinc-200">{{ $destination->location ?? '-' }}</dd>
+                    </div>
+
+                    <div class="rounded-lg border border-zinc-100 dark:border-zinc-800 p-3">
+                        <dt class="text-[11px] font-semibold uppercase text-zinc-500">Jam Operasional</dt>
+                        <dd class="mt-1 text-zinc-800 dark:text-zinc-200">{{ $destination->operating_hours ?? '-' }}</dd>
+                    </div>
+
+                    <div class="rounded-lg border border-zinc-100 dark:border-zinc-800 p-3">
+                        <dt class="text-[11px] font-semibold uppercase text-zinc-500">Status Operasional Destinasi</dt>
+                        <dd class="mt-1 font-semibold text-zinc-800 dark:text-zinc-200">
+                            @if(($destination->operational_status ?? 'open') === 'closed')
+                                <span class="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">TUTUP SEMENTARA</span>
+                            @else
+                                <span class="inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">BUKA</span>
+                            @endif
+                        </dd>
+                    </div>
+
+                    <div class="rounded-lg border border-zinc-100 dark:border-zinc-800 p-3">
+                        <dt class="text-[11px] font-semibold uppercase text-zinc-500">Slug Publik</dt>
+                        <dd class="mt-1 font-mono text-xs text-zinc-700 dark:text-zinc-300">{{ $destination?->slug ? '/destinasi/'.$destination->slug : '-' }}</dd>
+                    </div>
+
+                    <div class="md:col-span-2 rounded-lg border border-zinc-100 dark:border-zinc-800 p-3">
+                        <dt class="text-[11px] font-semibold uppercase text-zinc-500">Deskripsi Wisata</dt>
+                        <dd class="mt-1 text-zinc-700 dark:text-zinc-300 leading-relaxed">{{ $destination->description ?? '-' }}</dd>
+                    </div>
+
+                    <div class="rounded-lg border border-zinc-100 dark:border-zinc-800 p-3">
+                        <dt class="text-[11px] font-semibold uppercase text-zinc-500">Fasilitas</dt>
+                        <dd class="mt-1 text-zinc-700 dark:text-zinc-300">{{ $destination->facilities ?? '-' }}</dd>
+                    </div>
+
+                    <div class="rounded-lg border border-zinc-100 dark:border-zinc-800 p-3">
+                        <dt class="text-[11px] font-semibold uppercase text-zinc-500">Petunjuk Keselamatan</dt>
+                        <dd class="mt-1 text-zinc-700 dark:text-zinc-300">{{ $destination->safety_guidelines ?? '-' }}</dd>
+                    </div>
+                </dl>
+            </div>
+
+            {{-- DAFTAR TIKET TENANT (READ-ONLY) --}}
+            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 shadow-sm">
                 <h2 class="text-lg font-bold text-zinc-900 dark:text-zinc-100 mb-4 pb-2 border-b border-zinc-200 dark:border-zinc-800">
-                    Edit Informasi Destinasi Wisata
+                    Daftar Tiket &amp; Tarif Tenant (Read-Only)
                 </h2>
 
-                <form method="POST" action="{{ route('admin.tenants.update', $tenant) }}" enctype="multipart/form-data" class="space-y-4">
-                    @csrf
-                    @method('PUT')
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="md:col-span-2">
-                            <label class="block text-xs font-semibold uppercase text-zinc-600 dark:text-zinc-400 mb-1">Nama Destinasi Wisata</label>
-                            <input type="text" name="destination_name" value="{{ old('destination_name', $destination->name ?? $tenant->name) }}" required
-                                   class="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold uppercase text-zinc-600 dark:text-zinc-400 mb-1">Lokasi / Alamat</label>
-                            <input type="text" name="location" value="{{ old('location', $destination->location ?? '') }}" required
-                                   class="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold uppercase text-zinc-600 dark:text-zinc-400 mb-1">Jam Operasional</label>
-                            <input type="text" name="operating_hours" value="{{ old('operating_hours', $destination->operating_hours ?? '08:00 - 16:00 WIB') }}"
-                                   class="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                        </div>
-
-                        <div class="md:col-span-2">
-                            <label class="block text-xs font-semibold uppercase text-zinc-600 dark:text-zinc-400 mb-1">Deskripsi Wisata</label>
-                            <textarea name="description" rows="3" required
-                                      class="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">{{ old('description', $destination->description ?? '') }}</textarea>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold uppercase text-zinc-600 dark:text-zinc-400 mb-1">Fasilitas</label>
-                            <input type="text" name="facilities" value="{{ old('facilities', $destination->facilities ?? '') }}"
-                                   class="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold uppercase text-zinc-600 dark:text-zinc-400 mb-1">Petunjuk Keselamatan</label>
-                            <input type="text" name="safety_guidelines" value="{{ old('safety_guidelines', $destination->safety_guidelines ?? '') }}"
-                                   class="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                        </div>
-
-                        <div class="md:col-span-2">
-                            <label class="block text-xs font-semibold uppercase text-zinc-600 dark:text-zinc-400 mb-1">Perbarui Foto Sampul</label>
-                            @if($destination?->image)
-                                <div class="mb-2">
-                                    <span class="text-xs text-zinc-500">Foto saat ini: </span>
-                                    <span class="text-xs font-mono text-zinc-700 dark:text-zinc-300">{{ $destination->image }}</span>
-                                </div>
-                            @endif
-                            <input type="file" name="image" accept="image/png,image/jpeg,image/webp"
-                                   class="w-full text-xs text-zinc-500 file:mr-4 file:py-2 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-zinc-100 file:text-zinc-700 hover:file:bg-zinc-200">
-                        </div>
+                @if($ticketTypes->isEmpty())
+                    <p class="text-xs text-zinc-500">Tenant belum membuat jenis tiket.</p>
+                @else
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-zinc-50 dark:bg-zinc-800/60 text-zinc-500 uppercase">
+                                <tr>
+                                    <th class="px-3 py-2">Nama Tiket</th>
+                                    <th class="px-3 py-2">Kategori</th>
+                                    <th class="px-3 py-2">Harga</th>
+                                    <th class="px-3 py-2">Stok</th>
+                                    <th class="px-3 py-2">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
+                                @foreach($ticketTypes as $ticket)
+                                    <tr>
+                                        <td class="px-3 py-2 font-medium text-zinc-900 dark:text-zinc-100">{{ $ticket->name }}</td>
+                                        <td class="px-3 py-2 text-zinc-600 dark:text-zinc-400">{{ $ticket->category }}</td>
+                                        <td class="px-3 py-2 font-semibold">Rp {{ number_format((float) $ticket->price, 0, ',', '.') }}</td>
+                                        <td class="px-3 py-2">{{ $ticket->stock_qty }}</td>
+                                        <td class="px-3 py-2">
+                                            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $ticket->is_available ? 'bg-emerald-100 text-emerald-700' : 'bg-zinc-100 text-zinc-600' }}">
+                                                {{ $ticket->is_available ? 'Tersedia' : 'Nonaktif' }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
                     </div>
-
-                    <div class="pt-3 text-right">
-                        <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition">
-                            Simpan Perubahan Destinasi
-                        </button>
-                    </div>
-                </form>
+                @endif
             </div>
 
             {{-- AKUN PENGELOLA (ADMIN TENANT) --}}
@@ -189,6 +236,7 @@
                                 <form method="POST" action="{{ route('admin.tenants.roles.destroy', [$tenant, $m->user]) }}">
                                     @csrf
                                     @method('DELETE')
+                                    <input type="hidden" name="role" value="{{ $m->role }}">
                                     <button class="text-red-600 hover:underline text-[11px]">Hapus</button>
                                 </form>
                             </div>

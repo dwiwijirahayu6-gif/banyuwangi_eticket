@@ -30,7 +30,7 @@ final class AdminTenantRoleController extends Controller
 
         $this->service->assign($tenant, $user, $data['role']);
 
-        return redirect()->route('admin.tenants.edit', $tenant)->with('status', 'Role ditugaskan.');
+        return redirect()->route('admin.tenants.show', $tenant)->with('status', 'Role ditugaskan.');
     }
 
     public function destroy(Request $request, Tenant $tenant, User $user): RedirectResponse
@@ -42,9 +42,9 @@ final class AdminTenantRoleController extends Controller
         try {
             $this->service->remove($tenant, $user, $data['role']);
         } catch (DomainException $e) {
-            return redirect()->route('admin.tenants.edit', $tenant)->withErrors(['role' => $e->getMessage()]);
+            return redirect()->route('admin.tenants.show', $tenant)->withErrors(['role' => $e->getMessage()]);
         }
 
-        return redirect()->route('admin.tenants.edit', $tenant)->with('status', 'Role dicabut.');
+        return redirect()->route('admin.tenants.show', $tenant)->with('status', 'Role dicabut.');
     }
 }

@@ -22,12 +22,15 @@ PortalRoutes::tenant(function (): void {
     // Profil Destinasi Wisata (FR-TEN-01 & UC-10)
     Route::get('/destinasi', [TenantDestinationController::class, 'edit'])->name('destinasi');
     Route::put('/destinasi', [TenantDestinationController::class, 'update'])->name('destinasi.update');
+    Route::post('/destinasi/status-operasional', [TenantDestinationController::class, 'updateOperationalStatus'])->name('destinasi.operational-status');
     Route::delete('/destinasi/gallery/{index}', [TenantDestinationController::class, 'deleteGalleryImage'])->name('destinasi.gallery.delete');
 
     // Manajemen Tiket (Modul 7 - FR-TEN-02, FR-TEN-03, UC-11)
     Route::get('/ticket-types', [TenantTicketController::class, 'index'])->name('ticket-types.index');
+    Route::post('/ticket-types', [TenantTicketController::class, 'store'])->name('ticket-types.store');
     Route::get('/ticket-types/{ticketType}', [TenantTicketController::class, 'show'])->name('ticket-types.show');
-    Route::patch('/ticket-types/{ticketType}', [TenantTicketController::class, 'update'])->name('ticket-types.update');
+    Route::match(['put', 'patch'], '/ticket-types/{ticketType}', [TenantTicketController::class, 'update'])->name('ticket-types.update');
+    Route::delete('/ticket-types/{ticketType}', [TenantTicketController::class, 'destroy'])->name('ticket-types.destroy');
     Route::get('/ticket-manager', fn (Tenant $tenant) => view('catalog::tenant.ticket-manager', ['tenant' => $tenant]))
         ->name('ticket-manager');
     Route::get('/menu-manager', fn (Tenant $tenant) => view('catalog::tenant.ticket-manager', ['tenant' => $tenant]))

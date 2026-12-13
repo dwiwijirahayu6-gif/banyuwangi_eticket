@@ -95,6 +95,13 @@ new class extends Component
     <h1 class="text-2xl font-extrabold">Checkout Pemesanan Tiket</h1>
 
     @if ($this->cart && ! $this->cart->isEmpty())
+        @if ($this->cart->hasBlockingIssues)
+            <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+                @php($hasClosedDest = collect($this->cart->lines)->contains(fn ($line) => in_array('destination_closed', $line->issues, true)))
+                {{ $hasClosedDest ? 'Maaf, destinasi wisata ini sedang tutup sementara dan belum menerima pemesanan tiket.' : 'Ada tiket di keranjang yang tidak tersedia untuk dipesan.' }}
+            </div>
+        @endif
+
         <!-- Ringkasan Pesanan -->
         <div class="rounded-xl border border-zinc-200 bg-white p-4">
             <h2 class="mb-2 font-semibold">Ringkasan Tiket</h2>
@@ -140,8 +147,9 @@ new class extends Component
                 </div>
             </div>
 
-            <button type="submit" class="w-full rounded-xl bg-red-600 py-3 text-center font-bold text-white hover:bg-red-700">
-                Konfirmasi & Lanjut ke Pembayaran
+            <button type="submit" @disabled($this->cart->hasBlockingIssues)
+                class="w-full rounded-xl bg-red-600 py-3 text-center font-bold text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                {{ $this->cart->hasBlockingIssues ? 'Pemesanan Tidak Tersedia' : 'Konfirmasi & Lanjut ke Pembayaran' }}
             </button>
         </form>
     @else
