@@ -21,7 +21,8 @@ class BookingTicketPdfTest extends TestCase
         $this->withSession($session)
             ->get(route('bookings.show', $booking))
             ->assertOk()
-            ->assertSee(route('bookings.tickets.pdf', $booking));
+            ->assertSee(route('bookings.tickets.pdf', $booking))
+            ->assertSee('Unduh QR (JPG)');
 
         $response = $this->withSession($session)
             ->get(route('bookings.tickets.pdf', $booking));

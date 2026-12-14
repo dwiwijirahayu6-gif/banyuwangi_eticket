@@ -5,10 +5,11 @@ namespace App\Modules\Ticketing\Services;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\Ticket;
-use Carbon\Carbon;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Zxing\QrReader;
 
 class TicketValidationService
 {
@@ -21,7 +22,7 @@ class TicketValidationService
     {
         $code = trim($code);
         if ($code === '') {
-            return new Collection();
+            return new Collection;
         }
 
         // Cari berdasarkan kode tiket langsung
@@ -36,6 +37,31 @@ class TicketValidationService
             ->get();
 
         return $tickets;
+    }
+
+    /**
+     * Verify a single ticket using the ticket-specific code encoded in its QR.
+     */
+    public function verifyByCode(int $tenantId, string $code, int $verifiedByUserId): Ticket
+    {
+        $ticket = Ticket::query()
+            ->where('tenant_id', $tenantId)
+            ->where('ticket_code', trim($code))
+            ->first();
+
+        if (! $ticket) {
+            throw new DomainException('Kode QR tidak valid atau bukan milik destinasi ini.');
+        }
+
+        return $this->verifyEntrance($tenantId, $ticket->id, $verifiedByUserId);
+    }
+
+    public function decodeQrFrame(UploadedFile $frame): ?string
+    {
+        $reader = new QrReader($frame->getRealPath());
+        $decoded = $reader->text();
+
+        return is_string($decoded) ? trim($decoded) : null;
     }
 
     /**

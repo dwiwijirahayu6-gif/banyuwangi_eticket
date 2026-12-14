@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 
 PortalRoutes::tenant(function (): void {
     Route::middleware('tenant.role:tenant_admin')->group(function (): void {
+        Route::get('/pengembalian-dana', [TenantReservationController::class, 'refunds'])->name('reservasi.refunds');
         Route::get('/reservasi', [TenantReservationController::class, 'index'])->name('reservasi');
         Route::get('/reservasi/{booking}', [TenantReservationController::class, 'show'])->name('reservasi.show');
         Route::post('/reservasi/{booking}/refund', [TenantReservationController::class, 'processRefund'])
@@ -18,6 +19,10 @@ PortalRoutes::tenant(function (): void {
 
     Route::middleware('tenant.role:tenant_admin,field_officer')->group(function (): void {
         Route::get('/validasi-tiket', [TenantTicketValidationController::class, 'index'])->name('validasi-tiket');
+        Route::post('/validasi-tiket/scan/frame', [TenantTicketValidationController::class, 'scanFrame'])
+            ->middleware('throttle:qr-scan')
+            ->name('validasi-tiket.scan.frame');
+        Route::post('/validasi-tiket/scan', [TenantTicketValidationController::class, 'scan'])->name('validasi-tiket.scan');
         Route::post('/validasi-tiket/verifikasi', [TenantTicketValidationController::class, 'verify'])->name('validasi-tiket.verify');
     });
 

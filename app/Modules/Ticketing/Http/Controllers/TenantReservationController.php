@@ -4,6 +4,7 @@ namespace App\Modules\Ticketing\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\RefundRequest;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\BookingService;
@@ -17,6 +18,21 @@ use Illuminate\View\View;
 class TenantReservationController extends Controller
 {
     use AuthorizesRequests;
+
+    public function refunds(Tenant $tenant): View
+    {
+        $refundRequests = RefundRequest::query()
+            ->where('tenant_id', $tenant->id)
+            ->with(['booking', 'processedBy'])
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->latest('id')
+            ->paginate(15);
+
+        return view('ticketing::tenant.reservations.refunds', [
+            'tenant' => $tenant,
+            'refundRequests' => $refundRequests,
+        ]);
+    }
 
     public function index(Request $request, Tenant $tenant): View
     {

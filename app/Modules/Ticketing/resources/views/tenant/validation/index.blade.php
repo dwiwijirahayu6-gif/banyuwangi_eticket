@@ -1,8 +1,8 @@
 <x-layouts.tenant :title="'Validasi Tiket Digital — ' . $tenant->display_name" :tenant="$tenant">
     <div class="max-w-4xl space-y-6">
         <div>
-            <h2 class="text-xl font-bold text-slate-900 tracking-tight">Validasi Tiket Masuk (Check-in Manual)</h2>
-            <p class="text-sm text-slate-500">Masukkan kode booking alfanumerik atau kode tiket yang ditunjukkan oleh wisatawan untuk verifikasi pintu masuk.</p>
+            <h2 class="text-xl font-bold text-slate-900 tracking-tight">Validasi Tiket Masuk Otomatis</h2>
+            <p class="text-sm text-slate-500">Pindai QR pada e-tiket. Sistem akan memeriksa dan mencatat check-in secara otomatis.</p>
         </div>
 
         @if (session('success'))
@@ -19,15 +19,39 @@
             </div>
         @endif
 
-        {{-- Form Pencarian Manual (Alfanumerik) --}}
+        <div id="ticket-scanner" data-frame-url="{{ route('tenant.validasi-tiket.scan.frame', ['tenant' => $tenant->code]) }}" class="rounded-2xl border border-slate-200 bg-white p-6 md:p-8 shadow-xs space-y-4">
+            <div>
+                <h3 class="text-sm font-bold text-slate-900">Pindai QR E-Tiket</h3>
+                <p class="mt-1 text-xs text-slate-500">Arahkan kamera ke QR pada tiket. Check-in diproses otomatis setelah QR terbaca. Gambar dipindai oleh server dan tidak disimpan.</p>
+            </div>
+            <video id="ticket-scanner-video" class="hidden w-full max-h-96 rounded-xl bg-slate-950 object-contain" playsinline muted></video>
+            <div class="flex flex-wrap items-center gap-3">
+                <button id="ticket-scanner-start" type="button"
+                        class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l2-2h3l2-2h4l2 2h3l2 2v10l-2 2H5l-2-2V8zm9 8a3 3 0 100-6 3 3 0 000 6z"/></svg>
+                    <span>Mulai Scan</span>
+                </button>
+                <button id="ticket-scanner-stop" type="button" class="hidden rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                    Hentikan Kamera
+                </button>
+                <p id="ticket-scanner-status" role="status" aria-live="polite" class="text-xs text-slate-500">Izinkan akses kamera saat diminta browser.</p>
+            </div>
+            <canvas id="ticket-scanner-canvas" class="hidden"></canvas>
+            <form id="ticket-scanner-form" method="POST" action="{{ route('tenant.validasi-tiket.scan', ['tenant' => $tenant->code]) }}" class="hidden">
+                @csrf
+                <input id="ticket-scanner-code" type="hidden" name="code">
+            </form>
+        </div>
+
+        {{-- Pencarian manual tetap tersedia sebagai opsi cadangan. --}}
         <div class="rounded-2xl border border-slate-200 bg-white p-6 md:p-8 shadow-xs">
             <form method="GET" action="{{ route('tenant.validasi-tiket', ['tenant' => $tenant->code]) }}" class="space-y-4">
                 <label for="code" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Masukkan Kode Alfanumerik (Kode Booking / Tiket)
+                    Opsi Cadangan: Cari dengan Kode Booking / Tiket
                 </label>
                 <div class="flex flex-col sm:flex-row items-center gap-3">
                     <div class="relative w-full">
-                        <input type="text" id="code" name="code" value="{{ $code }}" autofocus required 
+                        <input type="text" id="code" name="code" value="{{ $code }}" required
                                placeholder="Contoh: BWI-20260918-001 atau TIX-BWI-20260918-001"
                                class="w-full uppercase font-mono tracking-wider rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-3 text-base font-bold text-slate-900 placeholder:normal-case placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition">
                     </div>
@@ -37,7 +61,7 @@
                         <span>Cari &amp; Periksa Tiket</span>
                     </button>
                 </div>
-                <p class="text-[11px] text-slate-400">Verifikasi dilakukan secara manual menggunakan kode alfanumerik unik sesuai standar SRS tanpa alat pemindai kamera.</p>
+                <p class="text-[11px] text-slate-400">Gunakan pencarian manual jika kamera tidak tersedia atau QR tidak dapat terbaca.</p>
             </form>
         </div>
 
@@ -179,4 +203,160 @@
             @endif
         </div>
     </div>
+<script>
+        (() => {
+            const video = document.getElementById('ticket-scanner-video');
+            const scanner = document.getElementById('ticket-scanner');
+            const canvas = document.getElementById('ticket-scanner-canvas');
+            const startButton = document.getElementById('ticket-scanner-start');
+            const stopButton = document.getElementById('ticket-scanner-stop');
+            const status = document.getElementById('ticket-scanner-status');
+            const form = document.getElementById('ticket-scanner-form');
+            const codeInput = document.getElementById('ticket-scanner-code');
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+            let stream = null;
+            let detector = null;
+            let scanTimer = null;
+            let submitting = false;
+
+            const stopScanner = () => {
+                if (scanTimer !== null) {
+                    clearTimeout(scanTimer);
+                    scanTimer = null;
+                }
+
+                if (stream !== null) {
+                    stream.getTracks().forEach((track) => track.stop());
+                    stream = null;
+                }
+
+                video.pause();
+                video.srcObject = null;
+                video.classList.add('hidden');
+                startButton.classList.remove('hidden');
+                stopButton.classList.add('hidden');
+            };
+
+            const readFrameOnServer = async () => {
+                const frameWidth = Math.min(video.videoWidth, 1280);
+                canvas.width = frameWidth;
+                canvas.height = Math.round(video.videoHeight * (frameWidth / video.videoWidth));
+                canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+                const image = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+                if (!image) {
+                    throw new Error('Kamera gagal mengambil gambar.');
+                }
+
+                const payload = new FormData();
+                payload.append('frame', image, 'ticket-frame.jpg');
+                const response = await fetch(scanner.dataset.frameUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: payload,
+                });
+
+                if (!response.ok) {
+                    const result = await response.json().catch(() => ({}));
+                    throw new Error(result.message || 'Pemindaian kamera gagal. Muat ulang halaman dan coba lagi.');
+                }
+
+                const result = await response.json();
+
+                return result.code;
+            };
+
+            const scanFrame = async () => {
+                if (stream === null || submitting) {
+                    return;
+                }
+
+                if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+                    try {
+                        let scannedCode = null;
+                        if (detector !== null) {
+                            try {
+                                const barcodes = await detector.detect(video);
+                                scannedCode = barcodes[0]?.rawValue?.trim();
+                            } catch {
+                                detector = null;
+                                status.textContent = 'Memindai QR melalui server...';
+                            }
+                        }
+
+                        if (detector === null && !scannedCode) {
+                            scannedCode = (await readFrameOnServer())?.trim();
+                        }
+
+                        if (scannedCode) {
+                            submitting = true;
+                            codeInput.value = scannedCode;
+                            status.textContent = 'QR terbaca. Memproses check-in...';
+                            stopScanner();
+                            form.requestSubmit();
+                            return;
+                        }
+                    } catch {
+                        status.textContent = 'Pemindaian gagal. Periksa koneksi, izin kamera, lalu coba lagi.';
+                        stopScanner();
+                        return;
+                    }
+                }
+
+                scanTimer = window.setTimeout(scanFrame, detector === null ? 2200 : 150);
+            };
+
+            startButton.addEventListener('click', async () => {
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    status.textContent = 'Akses kamera tidak tersedia. Buka halaman melalui HTTPS atau localhost, lalu izinkan kamera di browser.';
+                    return;
+                }
+
+                try {
+                    detector = null;
+                    if ('BarcodeDetector' in window && window.BarcodeDetector.getSupportedFormats) {
+                        try {
+                            const formats = await window.BarcodeDetector.getSupportedFormats();
+                            if (formats.includes('qr_code')) {
+                                detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+                            }
+                        } catch {
+                            detector = null;
+                        }
+                    }
+
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        audio: false,
+                        video: { facingMode: { ideal: 'environment' } },
+                    });
+                    video.srcObject = stream;
+                    await video.play();
+                    video.classList.remove('hidden');
+                    startButton.classList.add('hidden');
+                    stopButton.classList.remove('hidden');
+                    status.textContent = detector === null
+                        ? 'Kamera aktif. Memindai QR melalui server; arahkan QR tiket ke dalam bingkai.'
+                        : 'Kamera aktif. Arahkan QR tiket ke dalam bingkai.';
+                    scanFrame();
+                } catch (error) {
+                    stopScanner();
+                    status.textContent = error.name === 'NotAllowedError'
+                        ? 'Akses kamera ditolak. Izinkan kamera untuk situs ini melalui ikon kamera atau pengaturan browser.'
+                        : error.name === 'NotFoundError'
+                            ? 'Kamera tidak ditemukan pada perangkat ini.'
+                            : 'Kamera tidak dapat diakses. Buka melalui HTTPS atau localhost dan periksa izin kamera browser.';
+                }
+            });
+
+            stopButton.addEventListener('click', () => {
+                stopScanner();
+                status.textContent = 'Pemindaian dihentikan. Tekan Mulai Scan untuk mencoba lagi.';
+            });
+
+            form.addEventListener('submit', stopScanner);
+        })();
+</script>
 </x-layouts.tenant>

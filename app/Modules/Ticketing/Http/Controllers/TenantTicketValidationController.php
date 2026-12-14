@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Models\Ticket;
 use App\Modules\Ticketing\Services\TicketValidationService;
 use DomainException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -64,5 +65,48 @@ class TenantTicketValidationController extends Controller
                 'code' => $data['search_code'] ?? '',
             ])->with('error', $e->getMessage());
         }
+    }
+
+    public function scan(Request $request, Tenant $tenant): RedirectResponse
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:255'],
+        ]);
+        $code = trim($data['code']);
+
+        try {
+            $ticket = $this->validationService->verifyByCode(
+                $tenant->id,
+                $code,
+                (int) auth()->id()
+            );
+
+            return redirect()->route('tenant.validasi-tiket', [
+                'tenant' => $tenant->code,
+                'code' => $ticket->ticket_code,
+            ])->with('success', "Tiket {$ticket->ticket_code} ({$ticket->bookingItem->ticketType->category}) berhasil diverifikasi masuk!");
+        } catch (DomainException $e) {
+            return redirect()->route('tenant.validasi-tiket', [
+                'tenant' => $tenant->code,
+                'code' => $code,
+            ])->with('error', $e->getMessage());
+        }
+    }
+
+    public function scanFrame(Request $request, Tenant $tenant): JsonResponse
+    {
+        $data = $request->validate([
+            'frame' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=1280,max_height=1280', 'max:512'],
+        ]);
+
+        if (! extension_loaded('gd') && ! extension_loaded('imagick')) {
+            return response()->json([
+                'message' => 'Pemindaian QR belum tersedia di server. Hubungi administrator.',
+            ], 503);
+        }
+
+        $code = $this->validationService->decodeQrFrame($data['frame']);
+
+        return response()->json(['code' => $code]);
     }
 }

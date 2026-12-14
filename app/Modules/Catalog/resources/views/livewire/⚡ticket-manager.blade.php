@@ -6,12 +6,10 @@ use App\Models\TicketType;
 use App\Models\User;
 use App\Modules\Admin\Services\AuditLogger;
 use App\Modules\Catalog\Services\TicketStockService;
-use App\Modules\Catalog\Services\TicketPhotoStore;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -26,16 +24,10 @@ new class extends Component
 
     #[Locked]
     public ?int $destinationId = null;
-    public string $category = 'Tiket Masuk';
-    public string $name = '';
+    public string $category = 'Tiket Wisatawan Lokal';
     public string $description = '';
-    public int $basePrice = 25000;
-    public int $prepMinutes = 5;
-    public int $stockQty = 100;
+    public int $basePrice = 15000;
     public bool $isAvailable = true;
-
-    /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
-    public $photo = null;
 
     public string $search = '';
     public ?string $filterCategory = null;
@@ -87,15 +79,21 @@ new class extends Component
     public function categories(): array
     {
         return [
-            'Tiket Masuk',
             'Tiket Wisatawan Lokal',
             'Tiket Wisatawan Mancanegara',
             'Tiket Terusan',
-            'Tiket Anak',
-            'Tiket Mancanegara',
             'Wahana & Atraksi',
             'Parkir & Fasilitas',
         ];
+    }
+
+    public function updatedCategory(string $category): void
+    {
+        if ($category === 'Tiket Wisatawan Lokal') {
+            $this->basePrice = 15000;
+        } elseif ($category === 'Tiket Wisatawan Mancanegara') {
+            $this->basePrice = 50000;
+        }
     }
 
     #[Computed]
@@ -137,20 +135,11 @@ new class extends Component
         }
 
         return [
-            'name' => ['nullable', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:500'],
             'destinationId' => ['required', 'integer'],
             'category' => ['required', 'string', 'max:60', $uniqueCategory],
             'basePrice' => ['required', 'integer', 'min:1'],
-            'prepMinutes' => ['required', 'integer', 'min:1', 'max:240'],
-            'stockQty' => ['required', 'integer', 'min:0'],
             'isAvailable' => ['required', 'boolean'],
-            'photo' => [
-                'nullable',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:2048',
-            ],
         ];
     }
 
@@ -161,12 +150,8 @@ new class extends Component
             'description' => 'deskripsi',
             'destinationId' => 'destinasi',
             'category' => 'kategori',
-            'name' => 'nama tiket',
             'basePrice' => 'harga',
-            'prepMinutes' => 'waktu siap',
-            'stockQty' => 'stok',
             'isAvailable' => 'status ketersediaan',
-            'photo' => 'foto',
         ];
     }
 
@@ -186,53 +171,25 @@ new class extends Component
             ->where('tenant_id', $this->tenantId)
             ->findOrFail($data['destinationId']);
 
-        $photoStore = app(TicketPhotoStore::class);
-        $photoPath = null;
-
-        if ($this->photo) {
-            $photoPath = $photoStore->store(
-                $this->photo,
-                $this->tenantId
-            );
-        }
-
         try {
-            DB::transaction(function () use (
-                $data,
-                $destination,
-                $photoPath
-            ): void {
+            DB::transaction(function () use ($data, $destination): void {
                 $ticket = new TicketType();
 
                 $ticket->forceFill([
                     'tenant_id' => $this->tenantId,
                     'destination_id' => $destination->id,
-                    'name' => $data['name'] ?: $data['category'],
+                    'name' => $data['category'],
                     'category' => $data['category'],
                     'description' => $data['description'] ?: null,
                     'price' => $data['basePrice'],
-                    'prep_minutes' => $data['prepMinutes'],
+                    'prep_minutes' => 5,
                     'stock_qty' => 0,
                     'is_available' => (bool) $data['isAvailable'],
-                    'photo_path' => $photoPath,
                 ]);
 
                 $ticket->save();
-
-                if ((int) $data['stockQty'] > 0) {
-                    app(TicketStockService::class)->setQuantity(
-                        $ticket,
-                        (int) $data['stockQty'],
-                        (string) Str::uuid(),
-                        'Stok awal saat tiket dibuat'
-                    );
-                }
             });
         } catch (\Throwable $exception) {
-            if ($photoPath !== null) {
-                $photoStore->delete($photoPath);
-            }
-
             session()->flash('error', 'Gagal menambahkan tiket: '.$exception->getMessage());
 
             return;
@@ -260,15 +217,11 @@ new class extends Component
         Gate::authorize('view', $ticket);
 
         $this->editingId = $ticket->id;
-        $this->name = (string) $ticket->name;
         $this->description = (string) $ticket->description;
         $this->destinationId = $ticket->destination_id;
         $this->category = $ticket->category ?? 'Tiket Masuk';
         $this->basePrice = (int) $ticket->price;
-        $this->prepMinutes = (int) $ticket->prep_minutes;
-        $this->stockQty = (int) $ticket->stock_qty;
         $this->isAvailable = (bool) $ticket->is_available;
-        $this->photo = null;
     }
 
     /**
@@ -292,50 +245,28 @@ new class extends Component
         $before = $ticket->only([
             'name',
             'price',
-            'prep_minutes',
             'destination_id',
             'category',
             'is_available',
         ]);
-
-        $photoStore = app(TicketPhotoStore::class);
-        $oldPhotoPath = $ticket->photo_path;
-        $newPhotoPath = null;
-
-        if ($this->photo) {
-            $newPhotoPath = $photoStore->store(
-                $this->photo,
-                $this->tenantId
-            );
-        }
 
         try {
             DB::transaction(function () use (
                 $ticket,
                 $destination,
                 $data,
-                $newPhotoPath,
                 $before
             ): void {
                 $ticketData = [
                     'destination_id' => $destination->id,
-                    'name' => $data['name'] ?: $data['category'],
+                    'name' => $data['category'],
                     'category' => $data['category'],
                     'description' => $data['description'] ?: null,
                     'price' => $data['basePrice'],
-                    'prep_minutes' => $data['prepMinutes'],
                     'is_available' => (bool) $data['isAvailable'],
-                    'photo_path' => $newPhotoPath ?? $ticket->photo_path,
                 ];
 
                 $ticket->forceFill($ticketData)->save();
-
-                app(TicketStockService::class)->setQuantity(
-                    $ticket,
-                    (int) $data['stockQty'],
-                    (string) Str::uuid(),
-                    'Penyesuaian kuota melalui form edit tiket'
-                );
 
                 app(AuditLogger::class)->record(
                     'ticket_type',
@@ -345,7 +276,6 @@ new class extends Component
                     $ticket->only([
                         'name',
                         'price',
-                        'prep_minutes',
                         'destination_id',
                         'category',
                         'is_available',
@@ -354,17 +284,9 @@ new class extends Component
                 );
             });
         } catch (\Throwable $exception) {
-            if ($newPhotoPath !== null) {
-                $photoStore->delete($newPhotoPath);
-            }
-
             session()->flash('error', 'Gagal memperbarui tiket: '.$exception->getMessage());
 
             return;
-        }
-
-        if ($newPhotoPath !== null && $oldPhotoPath !== null) {
-            $photoStore->delete($oldPhotoPath);
         }
 
         $this->resetForm();
@@ -428,17 +350,15 @@ new class extends Component
     private function resetForm(): void
     {
         $this->reset([
-            'name',
             'description',
             'basePrice',
-            'prepMinutes',
-            'stockQty',
             'isAvailable',
-            'photo',
             'editingId',
         ]);
 
         $this->isAvailable = true;
+        $this->category = 'Tiket Wisatawan Lokal';
+        $this->basePrice = 15000;
 
         $this->resetValidation();
 
@@ -462,30 +382,6 @@ new class extends Component
         session()->flash('status', "Status tiket {$updated->name} diubah menjadi {$statusLabel}.");
     }
 
-    /**
-     * Menambah stok tiket.
-     */
-    public function restock(int $ticketId, int $delta = 10): void
-    {
-        $ticket = TicketType::query()->findOrFail($ticketId);
-        Gate::authorize('update', $ticket);
-
-        try {
-            $updated = app(TicketStockService::class)->adjust(
-                $ticket,
-                $delta,
-                'restock',
-                (string) Str::uuid(),
-                'manual restock kuota'
-            );
-
-            session()->flash('status', "Kuota tiket {$updated->name} berhasil ditambah +{$delta}.");
-        } catch (\Throwable $exception) {
-            session()->flash('error', 'Gagal menambah kuota: '.$exception->getMessage());
-        }
-
-        unset($this->tickets);
-    }
 };
 ?>
 
@@ -518,13 +414,6 @@ new class extends Component
         </div>
 
         <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-                <x-input name="name" label="Nama Tiket" wire:model="name" />
-                @error('name')
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                @enderror
-            </div>
-
             <div class="flex flex-col gap-1">
                 <label class="text-sm font-medium text-zinc-700 dark:text-zinc-200">
                     Destinasi Wisata
@@ -574,20 +463,6 @@ new class extends Component
                 @enderror
             </div>
 
-            <div>
-                <x-input name="prepMinutes" label="Waktu Pelayanan / Siap (menit)" type="number" wire:model="prepMinutes" />
-                @error('prepMinutes')
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                @enderror
-            </div>
-
-            <div>
-                <x-input name="stockQty" label="Kuota / Stok Harian" type="number" wire:model="stockQty" />
-                @error('stockQty')
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                @enderror
-            </div>
-
             <div class="flex flex-col gap-1 sm:col-span-2">
                 <label for="isAvailable" class="text-sm font-medium text-zinc-700 dark:text-zinc-200">
                     Status Ketersediaan Tiket
@@ -607,23 +482,6 @@ new class extends Component
                 @enderror
             </div>
 
-            <div class="flex flex-col gap-1 sm:col-span-2">
-                <label for="photo" class="text-sm font-medium text-zinc-700 dark:text-zinc-200">
-                    Foto Tiket/Atraksi (JPG/PNG/WebP, maks 2 MB)
-                </label>
-
-                <input
-                    id="photo"
-                    type="file"
-                    wire:model="photo"
-                    accept="image/*"
-                    class="text-sm"
-                />
-
-                @error('photo')
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                @enderror
-            </div>
         </div>
 
         <div class="mt-4 flex gap-2">
@@ -676,11 +534,9 @@ new class extends Component
             <table class="w-full min-w-[50rem] text-left text-sm">
                 <thead class="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                     <tr>
-                        <th class="px-4 py-2.5">Foto</th>
                         <th class="px-4 py-2.5">Kategori Tiket</th>
                         <th class="px-4 py-2.5">Destinasi</th>
                         <th class="px-4 py-2.5">Harga</th>
-                        <th class="px-4 py-2.5">± Siap</th>
                         <th class="px-4 py-2.5">Ketersediaan</th>
                         <th class="px-4 py-2.5 text-right">Aksi</th>
                     </tr>
@@ -689,20 +545,10 @@ new class extends Component
                 <tbody>
                     @forelse ($this->tickets as $ticket)
                         <tr wire:key="ticket-{{ $ticket->id }}" class="border-t border-zinc-200 dark:border-zinc-800">
-                            <td class="px-4 py-2.5">
-                                @if ($ticket->photoUrl())
-                                    <img src="{{ $ticket->photoUrl() }}" alt="" class="size-11 rounded object-cover">
-                                @else
-                                    <span class="flex size-11 items-center justify-center rounded bg-zinc-200 text-xs font-bold text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300">
-                                        {{ Str::upper(Str::substr($ticket->category, 0, 2)) }}
-                                    </span>
-                                @endif
-                            </td>
-
                             <td class="px-4 py-2.5 font-medium">
                                 {{ $ticket->category }}
 
-                                @unless ($ticket->is_available && $ticket->stock_qty > 0)
+                                @unless ($ticket->is_available)
                                     <span class="ms-1 rounded bg-red-100 px-1.5 text-[10px] font-bold text-red-700">
                                         HABIS
                                     </span>
@@ -715,10 +561,6 @@ new class extends Component
 
                             <td class="px-4 py-2.5 font-semibold">
                                 Rp {{ number_format($ticket->price, 0, ',', '.') }}
-                            </td>
-
-                            <td class="px-4 py-2.5">
-                                {{ $ticket->prep_minutes }} mnt
                             </td>
 
                             <td class="px-4 py-2.5">
@@ -769,7 +611,7 @@ new class extends Component
                         </tr>
                     @empty
                         <tr>
-                            <td class="px-4 py-3" colspan="7">
+                            <td class="px-4 py-3" colspan="5">
                                 <x-empty-state
                                     title="Belum ada tiket"
                                     description="Silakan buat tiket baru untuk destinasi Anda."

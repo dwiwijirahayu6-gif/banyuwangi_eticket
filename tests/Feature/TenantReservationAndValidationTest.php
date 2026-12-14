@@ -13,6 +13,7 @@ use App\Models\UserTenantRole;
 use App\Models\VisitSlot;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class TenantReservationAndValidationTest extends TestCase
@@ -150,7 +151,10 @@ class TenantReservationAndValidationTest extends TestCase
         $searchResponse->assertOk()
             ->assertSee('TIX-VALID-77')
             ->assertSee('Dewi Sartika')
-            ->assertSee('Verifikasi Masuk');
+            ->assertSee('Verifikasi Masuk')
+            ->assertSee('Mulai Scan')
+            ->assertSee('scan/frame')
+            ->assertSee('readFrameOnServer');
 
         // 2. Klik tombol verifikasi masuk
         $verifyResponse = $this->actingAs($user)
@@ -174,5 +178,117 @@ class TenantReservationAndValidationTest extends TestCase
             ]);
 
         $reverifyResponse->assertSessionHas('error');
+    }
+
+    public function test_scanning_a_ticket_qr_automatically_checks_in_that_ticket(): void
+    {
+        [$tenant, $user, $destination, $ticketType, $slot] = $this->createTenantEnvironment();
+
+        $booking = Booking::create([
+            'booking_code' => 'BWI-SCAN-303',
+            'customer_name' => 'Siti Aminah',
+            'customer_email' => 'siti@example.com',
+            'customer_phone' => '081234567893',
+            'total_amount' => 20000,
+            'status' => 'paid',
+            'visit_date' => Carbon::today('Asia/Jakarta')->toDateString(),
+            'paid_at' => now(),
+        ]);
+
+        $item = BookingItem::create([
+            'booking_id' => $booking->id,
+            'tenant_id' => $tenant->id,
+            'ticket_type_id' => $ticketType->id,
+            'visit_slot_id' => $slot->id,
+            'quantity' => 1,
+            'unit_price_snapshot' => 20000,
+            'subtotal' => 20000,
+        ]);
+
+        $ticket = Ticket::create([
+            'booking_id' => $booking->id,
+            'booking_item_id' => $item->id,
+            'tenant_id' => $tenant->id,
+            'ticket_code' => 'TIX-SCAN-303-01',
+            'status' => 'issued',
+            'visit_date' => Carbon::today('Asia/Jakarta')->toDateString(),
+        ]);
+
+        $response = $this->actingAs($user)
+            ->post(route('tenant.validasi-tiket.scan', ['tenant' => $tenant->code]), [
+                'code' => 'TIX-SCAN-303-01',
+            ]);
+
+        $response->assertRedirect(route('tenant.validasi-tiket', [
+            'tenant' => $tenant->code,
+            'code' => 'TIX-SCAN-303-01',
+        ]))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('tickets', [
+            'id' => $ticket->id,
+            'status' => 'checked_in',
+            'verified_by_user_id' => $user->id,
+        ]);
+    }
+
+    public function test_scanning_a_booking_code_does_not_check_in_all_tickets(): void
+    {
+        [$tenant, $user, $destination, $ticketType, $slot] = $this->createTenantEnvironment();
+
+        $booking = Booking::create([
+            'booking_code' => 'BWI-SCAN-404',
+            'customer_name' => 'Budi Santoso',
+            'customer_email' => 'budi@example.com',
+            'customer_phone' => '081234567894',
+            'total_amount' => 20000,
+            'status' => 'paid',
+            'visit_date' => Carbon::today('Asia/Jakarta')->toDateString(),
+            'paid_at' => now(),
+        ]);
+
+        $item = BookingItem::create([
+            'booking_id' => $booking->id,
+            'tenant_id' => $tenant->id,
+            'ticket_type_id' => $ticketType->id,
+            'visit_slot_id' => $slot->id,
+            'quantity' => 1,
+            'unit_price_snapshot' => 20000,
+            'subtotal' => 20000,
+        ]);
+
+        $ticket = Ticket::create([
+            'booking_id' => $booking->id,
+            'booking_item_id' => $item->id,
+            'tenant_id' => $tenant->id,
+            'ticket_code' => 'TIX-SCAN-404-01',
+            'status' => 'issued',
+            'visit_date' => Carbon::today('Asia/Jakarta')->toDateString(),
+        ]);
+
+        $response = $this->actingAs($user)
+            ->post(route('tenant.validasi-tiket.scan', ['tenant' => $tenant->code]), [
+                'code' => 'BWI-SCAN-404',
+            ]);
+
+        $response->assertSessionHas('error', 'Kode QR tidak valid atau bukan milik destinasi ini.');
+        $this->assertDatabaseHas('tickets', [
+            'id' => $ticket->id,
+            'status' => 'issued',
+            'verified_by_user_id' => null,
+        ]);
+    }
+
+    public function test_camera_frame_endpoint_returns_no_code_when_no_qr_is_present(): void
+    {
+        [$tenant, $user] = $this->createTenantEnvironment();
+
+        $response = $this->actingAs($user)
+            ->postJson(route('tenant.validasi-tiket.scan.frame', ['tenant' => $tenant->code]), [
+                'frame' => UploadedFile::fake()->image('camera-frame.jpg', 100, 100),
+            ]);
+
+        $response->assertOk()
+            ->assertExactJson(['code' => null]);
     }
 }

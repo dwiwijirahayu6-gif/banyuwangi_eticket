@@ -158,7 +158,7 @@ public function categories(): \Illuminate\Support\Collection
 
             <ul class="divide-y divide-zinc-200 dark:divide-zinc-800">
                 @foreach ($tickets as $ticket)
-                    @php($sellable = ! $isTemporarilyClosed && $isOpen && $ticket->is_available && $ticket->stock_qty > 0)
+                    @php($sellable = ! $isTemporarilyClosed && $isOpen && $ticket->is_available)
                     <li wire:key="ticket-{{ $ticket->id }}" @class(['flex items-center gap-3 py-3', 'opacity-50' => ! $sellable]) data-sellable="{{ $sellable ? '1' : '0' }}">
                         @if ($ticket->photoUrl())
                             <img src="{{ $ticket->photoUrl() }}" alt="" class="size-14 shrink-0 rounded object-cover">
@@ -176,7 +176,7 @@ public function categories(): \Illuminate\Support\Collection
                             <p class="text-sm font-semibold">Rp {{ number_format($ticket->price, 0, ',', '.') }}</p>
                         </div>
 
-                        @unless ($ticket->is_available && $ticket->stock_qty > 0)
+                        @unless ($ticket->is_available)
                             <span class="shrink-0 rounded border border-zinc-300 px-2 py-0.5 text-[10px] font-bold text-zinc-600">HABIS</span>
                         @endunless
                     </li>
