@@ -21,4 +21,14 @@ class Payment extends Model
     {
         return $this->hasMany(PaymentEvent::class);
     }
+
+    public function attempts(): HasMany
+    {
+        return $this->hasMany(PaymentAttempt::class);
+    }
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
 }

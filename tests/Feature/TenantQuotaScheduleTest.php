@@ -2,11 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\Booking;
-use App\Models\BookingItem;
 use App\Models\Destination;
 use App\Models\Tenant;
-use App\Models\TicketType;
 use App\Models\User;
 use App\Models\UserTenantRole;
 use App\Models\VisitSlot;
@@ -35,7 +32,7 @@ class TenantQuotaScheduleTest extends TestCase
         UserTenantRole::create([
             'user_id' => $user->id,
             'tenant_id' => $tenant->id,
-            'role' => 'operator',
+            'role' => 'tenant_admin',
         ]);
 
         $destination = Destination::create([

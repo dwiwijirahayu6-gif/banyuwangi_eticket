@@ -5,7 +5,6 @@ namespace App\Modules\Admin\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\CommissionScheme;
 use App\Models\Tenant;
-use App\Models\TenantBankAccount;
 use App\Models\TicketType;
 use App\Models\UserTenantRole;
 use Illuminate\Contracts\View\View;
@@ -62,8 +61,15 @@ final class AdminTenantController extends Controller
             ->orderBy('name')
             ->get();
 
-        $members = UserTenantRole::with('user')->where('tenant_id', $tenant->id)->get();
+        $members = UserTenantRole::with('user')
+            ->where('tenant_id', $tenant->id)
+            ->where('role', 'tenant_admin')
+            ->get();
         $adminUsers = $tenant->users()->where('role', 'tenant_admin')->get();
+        $adminUsers = $adminUsers
+            ->merge($members->pluck('user')->filter())
+            ->unique('id')
+            ->values();
 
         $commissions = CommissionScheme::query()
             ->where('tenant_id', $tenant->id)
@@ -72,19 +78,13 @@ final class AdminTenantController extends Controller
 
         $activeCommission = $commissions->whereNull('valid_to')->first();
 
-        $bankAccounts = TenantBankAccount::query()
-            ->where('tenant_id', $tenant->id)
-            ->orderByDesc('is_primary')
-            ->get();
-
         return view('admin::tenants.show', compact(
             'tenant',
             'ticketTypes',
             'members',
             'adminUsers',
             'commissions',
-            'activeCommission',
-            'bankAccounts'
+            'activeCommission'
         ));
     }
 

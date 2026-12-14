@@ -57,7 +57,7 @@ class UnifiedRegistrationService
             UserTenantRole::create([
                 'user_id' => $user->id,
                 'tenant_id' => $tenant->id,
-                'role' => 'owner',
+                'role' => 'tenant_admin',
             ]);
 
             return $user;

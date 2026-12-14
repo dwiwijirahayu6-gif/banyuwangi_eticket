@@ -37,7 +37,7 @@ class TenantProfileController extends Controller
         }
 
         $validated = $request->validate($rules, [
-            'name.required' => 'Nama operator wajib diisi.',
+            'name.required' => 'Nama Admin Tenant wajib diisi.',
             'current_password.current_password' => 'Kata sandi saat ini tidak sesuai.',
             'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
         ]);

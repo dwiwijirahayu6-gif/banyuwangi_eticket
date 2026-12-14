@@ -38,7 +38,7 @@
                     <ul class="divide-y divide-slate-100 border border-slate-100 rounded-xl">
                         @forelse ($destination->ticketTypes as $type)
                             <li class="flex justify-between px-4 py-2 text-sm">
-                                <span>{{ $type->name }}</span>
+                                <span>{{ $type->category }}</span>
                                 <span class="font-semibold text-slate-900">Rp {{ number_format((float) $type->price, 0, ',', '.') }}</span>
                             </li>
                         @empty

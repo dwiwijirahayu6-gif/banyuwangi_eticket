@@ -119,7 +119,7 @@ new class extends Component
             </ul>
             <div class="mt-3 flex justify-between border-t border-zinc-900 pt-2 text-lg font-bold">
                 <span>Total Tagihan</span>
-                <span>{{ $rupiah($this->cart->grandTotal) }}</span>
+                <span>{{ $rupiah($this->cart->grandTotal()) }}</span>
             </div>
         </div>
 

@@ -21,7 +21,9 @@ final class TenantTicketController extends Controller
 
     public function index(Tenant $tenant): JsonResponse
     {
-        $tickets = TicketType::query()->orderBy('name')->get();
+        // Global scope memfilter ke tenant aktif dari TenantContext
+        $tickets = TicketType::query()->orderBy('category')->get();
+        $tickets->each(fn (TicketType $ticket) => $ticket->setAttribute('name', $ticket->name ?: $ticket->category));
 
         return response()->json(['tenant' => $tenant->code, 'tickets' => $tickets]);
     }
@@ -82,13 +84,16 @@ final class TenantTicketController extends Controller
 
     public function show(Tenant $tenant, TicketType $ticketType): JsonResponse
     {
+        $this->ensureTicketBelongsToTenant($tenant, $ticketType);
         $this->authorize('view', $ticketType);
+        $ticketType->setAttribute('name', $ticketType->name ?: $ticketType->category);
 
         return response()->json($ticketType);
     }
 
     public function update(Request $request, Tenant $tenant, TicketType $ticketType, TicketStockService $stockService, AuditLogger $audit): JsonResponse
     {
+        $this->ensureTicketBelongsToTenant($tenant, $ticketType);
         $this->authorize('update', $ticketType);
 
         $data = $request->validate([
@@ -153,6 +158,7 @@ final class TenantTicketController extends Controller
 
     public function destroy(Tenant $tenant, TicketType $ticketType, AuditLogger $audit): JsonResponse
     {
+        $this->ensureTicketBelongsToTenant($tenant, $ticketType);
         $this->authorize('delete', $ticketType);
 
         $ticketType->delete();
@@ -167,5 +173,10 @@ final class TenantTicketController extends Controller
         );
 
         return response()->json(['ok' => true]);
+    }
+
+    private function ensureTicketBelongsToTenant(Tenant $tenant, TicketType $ticketType): void
+    {
+        abort_unless((int) $ticketType->tenant_id === $tenant->id, 404);
     }
 }

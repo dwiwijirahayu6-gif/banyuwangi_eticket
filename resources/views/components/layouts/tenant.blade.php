@@ -14,6 +14,11 @@ $tenantStatus = ($currentTenant instanceof \App\Models\Tenant)
     ? $currentTenant->statusPresentation()
     : ['label' => 'Status Tidak Diketahui', 'tone' => 'neutral'];
 $user = auth()->user();
+$tenantRoles = request()->attributes->get('tenant.roles', []);
+$isTenantAdmin = in_array('tenant_admin', $tenantRoles, true);
+$canViewReservations = $isTenantAdmin;
+$canValidateTickets = $isTenantAdmin || in_array('field_officer', $tenantRoles, true);
+$canViewReports = $isTenantAdmin;
 @endphp
 
 <!DOCTYPE html>
@@ -76,6 +81,7 @@ $user = auth()->user();
                         <span>Dashboard</span>
                     </a>
 
+                    @if ($isTenantAdmin)
                     <a href="{{ route('tenant.destinasi', ['tenant' => $tenantCode]) }}"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition {{ request()->routeIs('tenant.destinasi*') ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -99,7 +105,9 @@ $user = auth()->user();
                         </svg>
                         <span>Jadwal & Kuota</span>
                     </a>
+                    @endif
 
+                    @if ($canViewReservations)
                     <a href="{{ route('tenant.reservasi', ['tenant' => $tenantCode]) }}"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition {{ request()->routeIs('tenant.reservasi*') ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -107,7 +115,9 @@ $user = auth()->user();
                         </svg>
                         <span>Reservasi</span>
                     </a>
+                    @endif
 
+                    @if ($canValidateTickets)
                     <a href="{{ route('tenant.validasi-tiket', ['tenant' => $tenantCode]) }}"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition {{ request()->routeIs('tenant.validasi-tiket*') ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -115,7 +125,9 @@ $user = auth()->user();
                         </svg>
                         <span>Validasi Tiket</span>
                     </a>
+                    @endif
 
+                    @if ($isTenantAdmin)
                     <a href="{{ route('tenant.gerbang-tiket', ['tenant' => $tenantCode]) }}"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition {{ request()->routeIs('tenant.gerbang-tiket*') ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -123,7 +135,8 @@ $user = auth()->user();
                         </svg>
                         <span>Gerbang Tiket</span>
                     </a>
-
+                    @endif
+                    @if ($canViewReports)
                     <a href="{{ route('tenant.laporan', ['tenant' => $tenantCode]) }}"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition {{ request()->routeIs('tenant.laporan*') ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -131,13 +144,23 @@ $user = auth()->user();
                         </svg>
                         <span>Laporan Penjualan</span>
                     </a>
+                    @endif
 
-                    <a href="{{ route('tenant.saldo-penarikan', ['tenant' => $tenantCode]) }}"
-                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition {{ request()->routeIs('tenant.saldo-penarikan*') ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+                    @if ($isTenantAdmin)
+                    <a href="{{ route('tenant.platform-commissions.index', ['tenant' => $tenantCode]) }}"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition {{ request()->routeIs('tenant.platform-commissions.*') ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                         </svg>
-                        <span>Saldo & Penarikan</span>
+                        <span>Tagihan Platform</span>
+                    </a>
+
+                    <a href="{{ route('tenant.payment-setting.edit', ['tenant' => $tenantCode]) }}"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition {{ request()->routeIs('tenant.payment-setting*') ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5zm4 2h3v3H7V7zm0 7h3v3H7v-3zm7-7h3v3h-3zm0 7h3v3h-3z" />
+                        </svg>
+                        <span>Pengaturan QRIS</span>
                     </a>
 
                     <a href="{{ route('tenant.profil', ['tenant' => $tenantCode]) }}"
@@ -148,6 +171,7 @@ $user = auth()->user();
                         </svg>
                         <span>Pengaturan Akun</span>
                     </a>
+                    @endif
                 </nav>
             </div>
 
@@ -158,7 +182,7 @@ $user = auth()->user();
                         {{ strtoupper(substr($user->name ?? 'A', 0, 1)) }}
                     </div>
                     <div class="min-w-0 flex-1">
-                        <p class="text-xs font-semibold text-slate-900 truncate">{{ $user->name ?? 'Operator' }}</p>
+                        <p class="text-xs font-semibold text-slate-900 truncate">{{ $user->name ?? 'Admin Tenant' }}</p>
                         <p class="text-[11px] text-slate-500 truncate">{{ $user->email ?? '' }}</p>
                     </div>
                 </div>

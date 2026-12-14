@@ -3,7 +3,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
                 <h2 class="text-xl font-bold text-slate-900 tracking-tight">Laporan Operasional &amp; Penjualan</h2>
-                <p class="text-sm text-slate-500">Statistik pengunjung dan rincian mutasi pendapatan tiket destinasi Anda.</p>
+                <p class="text-sm text-slate-500">Penjualan dan pendapatan dihitung berdasarkan tanggal transaksi; pengunjung dihitung berdasarkan tanggal kunjungan.</p>
             </div>
 
             {{-- Tombol Ekspor PDF & Excel --}}
@@ -102,17 +102,17 @@
             <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                 <span class="text-slate-400 text-[11px] font-semibold uppercase tracking-wider block">Komisi Platform</span>
                 <span class="text-lg font-extrabold text-amber-600 mt-1 block">Rp {{ number_format($report['platform_commission'], 0, ',', '.') }}</span>
-                <span class="text-[10px] text-amber-600">Sesuai skema aktif</span>
+                <span class="text-[10px] text-amber-600">Komisi yang tercatat pada periode</span>
             </div>
             <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                 <span class="text-slate-400 text-[11px] font-semibold uppercase tracking-wider block">Pendapatan Bersih</span>
                 <span class="text-lg font-extrabold text-blue-600 mt-1 block">Rp {{ number_format($report['net_revenue'], 0, ',', '.') }}</span>
-                <span class="text-[10px] text-blue-600">Hak tenant</span>
+                <span class="text-[10px] text-blue-600">Omzet setelah komisi tercatat</span>
             </div>
             <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-xs">
-                <span class="text-emerald-700 text-[11px] font-semibold uppercase tracking-wider block">Saldo Tersedia</span>
-                <span class="text-lg font-extrabold text-emerald-700 mt-1 block">Rp {{ number_format($report['available_balance'], 0, ',', '.') }}</span>
-                <span class="text-[10px] text-emerald-600 font-medium">Buku besar (Ledger)</span>
+                <span class="text-emerald-700 text-[11px] font-semibold uppercase tracking-wider block">Komisi Belum Disetor</span>
+                <span class="text-lg font-extrabold text-emerald-700 mt-1 block">Rp {{ number_format($report['commission_due'], 0, ',', '.') }}</span>
+                <span class="text-[10px] text-emerald-600 font-medium">Menunggu verifikasi pelunasan</span>
             </div>
         </div>
 

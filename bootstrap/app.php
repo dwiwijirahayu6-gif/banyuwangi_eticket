@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureTenantRole;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\SetTenantContext;
 use Illuminate\Foundation\Application;
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
             'tenant' => SetTenantContext::class,
+            'tenant.role' => EnsureTenantRole::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

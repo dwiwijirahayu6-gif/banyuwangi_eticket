@@ -7,14 +7,14 @@ use App\Models\Booking;
 use App\Models\BookingItem;
 use App\Models\Tenant;
 use App\Models\Ticket;
-use App\Services\LedgerService;
+use App\Services\PlatformCommissionService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class TenantDashboardController extends Controller
 {
-    public function __construct(private LedgerService $ledgerService) {}
+    public function __construct(private PlatformCommissionService $platformCommissions) {}
 
     public function index(Request $request, Tenant $tenant): View
     {
@@ -37,15 +37,9 @@ class TenantDashboardController extends Controller
         $usedTicketsCount = $totalVisitors;
 
         // Keuangan
-        $grossRevenue = (float) BookingItem::where('booking_items.tenant_id', $tenant->id)
-            ->whereHas('booking', fn ($q) => $q->whereIn('status', ['paid', 'completed']))
-            ->sum('subtotal');
-
-        $commissionRate = $this->ledgerService->getCommissionRateForTenant($tenant->id);
-        $commissionAmount = round($grossRevenue * ($commissionRate / 100), 4);
-        $netRevenue = max(0, round($grossRevenue - $commissionAmount, 4));
-
-        $balanceInfo = $this->ledgerService->getBalanceInfo($tenant->id);
+        $commissionTotals = $this->platformCommissions->totalsForTenant($tenant->id);
+        $commissionAmount = $commissionTotals['commission_total'];
+        $netRevenue = max(0, round($commissionTotals['gross_revenue'] - $commissionAmount, 4));
 
         // Aktivitas terbaru: 5 reservasi terbaru
         $recentBookings = Booking::with(['items' => fn ($q) => $q->where('tenant_id', $tenant->id)->with('ticketType')])
@@ -100,7 +94,7 @@ class TenantDashboardController extends Controller
             'paidReservations' => $paidReservations,
             'usedTicketsCount' => $usedTicketsCount,
             'netRevenue' => $netRevenue,
-            'availableBalance' => $balanceInfo['available_balance'],
+            'commissionDue' => $commissionTotals['commission_due'],
             'recentBookings' => $recentBookings,
             'recentValidations' => $recentValidations,
             'chartData' => $chartData,

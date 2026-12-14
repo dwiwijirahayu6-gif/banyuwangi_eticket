@@ -266,24 +266,24 @@ $tenant = \App\Models\Tenant::where('code', (string)($tenant ?? ''))->first()
                     </span>
                 </div>
                 <p class="mt-3 text-xl font-extrabold text-slate-900">Rp {{ number_format($netRevenue, 0, ',', '.') }}</p>
-                <p class="mt-1 text-xs text-slate-500">Pasca potongan komisi</p>
+                <p class="mt-1 text-xs text-slate-500">Dari transaksi dengan tagihan tercatat</p>
             </div>
 
-            {{-- Saldo Tersedia Ditarik --}}
+            {{-- Komisi Platform Belum Disetor --}}
             <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5 shadow-xs">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-emerald-800 uppercase tracking-wider">Saldo Siap Ditarik</span>
+                    <span class="text-xs font-semibold text-emerald-800 uppercase tracking-wider">Komisi Belum Disetor</span>
                     <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                         </svg>
                     </span>
                 </div>
-                <p class="mt-3 text-xl font-extrabold text-emerald-700">Rp {{ number_format($availableBalance, 0, ',', '.') }}</p>
+                <p class="mt-3 text-xl font-extrabold text-emerald-700">Rp {{ number_format($commissionDue, 0, ',', '.') }}</p>
                 <a
-                    href="{{ route('tenant.saldo-penarikan', ['tenant' => $tenant->code]) }}"
+                    href="{{ route('tenant.platform-commissions.index', ['tenant' => $tenant->code]) }}"
                     class="mt-1 inline-block text-xs font-semibold text-emerald-700 hover:underline">
-                    Ajukan Penarikan &rarr;
+                    Lihat tagihan bulanan &rarr;
                 </a>
             </div>
 
@@ -436,7 +436,7 @@ $tenant = \App\Models\Tenant::where('code', (string)($tenant ?? ''))->first()
                             </span>
 
                             <p class="text-xs text-slate-600 mt-0.5">
-                                {{ $ticket->bookingItem->ticketType->name ?? 'Tiket Masuk' }}
+                                {{ $ticket->bookingItem->ticketType->category ?? 'Tiket Masuk' }}
                             </p>
 
                             <p class="text-[11px] text-slate-400">

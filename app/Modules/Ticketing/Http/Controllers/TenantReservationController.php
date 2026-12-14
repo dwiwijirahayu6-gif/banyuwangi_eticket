@@ -5,12 +5,19 @@ namespace App\Modules\Ticketing\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Tenant;
-use App\Models\Ticket;
+use App\Models\User;
+use App\Services\BookingService;
+use App\Services\ProcessRefund;
+use DomainException;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class TenantReservationController extends Controller
 {
+    use AuthorizesRequests;
+
     public function index(Request $request, Tenant $tenant): View
     {
         $search = trim((string) $request->get('search'));
@@ -73,15 +80,110 @@ class TenantReservationController extends Controller
         $booking->load([
             'items' => fn ($q) => $q->where('tenant_id', $tenant->id)->with('ticketType'),
             'tickets' => fn ($q) => $q->where('tenant_id', $tenant->id)->with('verifiedBy'),
-            'payment',
+            'payment.attempts',
         ]);
 
         $tenantSubtotal = (float) $booking->items->sum('subtotal');
+        $manualQrisAttempt = $booking->payment?->attempts
+            ->where('provider_name', 'tenant-static-qris')
+            ->where('status', 'pending')
+            ->isNotEmpty() ?? false;
+        $refundRequest = $booking->refundRequest()
+            ->where('tenant_id', $tenant->id)
+            ->with('processedBy')
+            ->first();
 
         return view('ticketing::tenant.reservations.show', [
             'tenant' => $tenant,
             'booking' => $booking,
             'tenantSubtotal' => $tenantSubtotal,
+            'refundRequest' => $refundRequest,
+            'canManuallyConfirmPayment' => $booking->status === 'pending_payment'
+                && $manualQrisAttempt
+                && (auth()->user()?->can('managePayment', $tenant) ?? false),
         ]);
+    }
+
+    public function processRefund(
+        Request $request,
+        Tenant $tenant,
+        Booking $booking,
+        ProcessRefund $processor,
+    ): RedirectResponse {
+        $this->authorize('managePayment', $tenant);
+
+        abort_unless(
+            $booking->items()->where('tenant_id', $tenant->id)->exists(),
+            404,
+        );
+
+        $refundRequest = $booking->refundRequest()
+            ->where('tenant_id', $tenant->id)
+            ->firstOrFail();
+        $validated = $request->validate([
+            'transfer_reference' => ['required', 'string', 'max:150'],
+        ], [
+            'transfer_reference.required' => 'Nomor referensi transfer refund wajib diisi.',
+            'transfer_reference.max' => 'Nomor referensi transfer maksimal 150 karakter.',
+        ]);
+
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        try {
+            $processor->handle($refundRequest, $user, $validated['transfer_reference']);
+        } catch (DomainException $exception) {
+            return redirect()
+                ->route('tenant.reservasi.show', [
+                    'tenant' => $tenant->code,
+                    'booking' => $booking->booking_code,
+                ])
+                ->with('error', $exception->getMessage());
+        }
+
+        return redirect()
+            ->route('tenant.reservasi.show', [
+                'tenant' => $tenant->code,
+                'booking' => $booking->booking_code,
+            ])
+            ->with('success', 'Refund ditandai selesai. Dana harus sudah ditransfer sebelum status ini disimpan.');
+    }
+
+    public function confirmPayment(
+        Request $request,
+        Tenant $tenant,
+        Booking $booking,
+        BookingService $service,
+    ): RedirectResponse {
+        $this->authorize('managePayment', $tenant);
+
+        abort_unless(
+            $booking->items()->where('tenant_id', $tenant->id)->exists(),
+            404,
+        );
+
+        $payment = $booking->payment()->first();
+        abort_unless($payment && (int) $payment->tenant_id === $tenant->id, 404);
+
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        try {
+            $service->markAsManuallyPaid($booking, $tenant, $user);
+        } catch (DomainException $exception) {
+            return redirect()
+                ->route('tenant.reservasi.show', [
+                    'tenant' => $tenant->code,
+                    'booking' => $booking->booking_code,
+                ])
+                ->with('error', $exception->getMessage());
+        }
+
+        return redirect()
+            ->route('tenant.reservasi.show', [
+                'tenant' => $tenant->code,
+                'booking' => $booking->booking_code,
+            ])
+            ->with('success', 'Pembayaran dikonfirmasi dan tiket digital telah diterbitkan.');
     }
 }

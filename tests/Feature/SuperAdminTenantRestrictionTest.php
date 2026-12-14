@@ -111,6 +111,10 @@ class SuperAdminTenantRestrictionTest extends TestCase
 
         $this->actingAs($superAdmin)
             ->get(route('admin.withdrawals.index'))
+            ->assertRedirect(route('admin.platform-commissions.index'));
+
+        $this->actingAs($superAdmin)
+            ->get(route('admin.platform-commissions.index'))
             ->assertOk();
     }
 }

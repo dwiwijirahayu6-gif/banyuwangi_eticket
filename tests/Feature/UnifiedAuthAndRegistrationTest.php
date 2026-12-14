@@ -141,14 +141,13 @@ class UnifiedAuthAndRegistrationTest extends TestCase
 
         $fieldOfficer = User::factory()->create([
             'role' => 'field_officer',
-            'tenant_id' => $tenant->id,
             'status' => 'active',
             'email_verified_at' => now(),
         ]);
         UserTenantRole::create([
             'user_id' => $fieldOfficer->id,
             'tenant_id' => $tenant->id,
-            'role' => 'operator',
+            'role' => 'field_officer',
         ]);
 
         $customer = User::factory()->create([
@@ -171,6 +170,7 @@ class UnifiedAuthAndRegistrationTest extends TestCase
         // Field Officer -> Petugas Validasi Tiket
         $this->post(route('login'), ['email' => $fieldOfficer->email, 'password' => 'password']);
         $this->get(route('dashboard'))->assertRedirect(route('tenant.validasi-tiket', ['tenant' => $tenant->code]));
+        $this->get(route('tenant.validasi-tiket', ['tenant' => $tenant->code]))->assertOk();
         $this->get(route('admin.dashboard'))->assertForbidden();
         $this->post(route('logout'));
 

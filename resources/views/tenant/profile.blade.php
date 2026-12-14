@@ -2,7 +2,7 @@
     <div class="max-w-2xl space-y-6">
         <div>
             <h2 class="text-xl font-bold text-slate-900 tracking-tight">Pengaturan Profil Pengelola</h2>
-            <p class="text-sm text-slate-500">Kelola identitas akun operator dan perbarui kata sandi akun Anda.</p>
+            <p class="text-sm text-slate-500">Kelola identitas akun Admin Tenant dan perbarui kata sandi akun Anda.</p>
         </div>
 
         {{-- Ringkasan Identitas Tenant & Role --}}
@@ -37,7 +37,7 @@
             @method('PUT')
 
             <div>
-                <label for="name" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Nama Lengkap Operator <span class="text-red-500">*</span></label>
+                <label for="name" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Nama Lengkap Admin Tenant <span class="text-red-500">*</span></label>
                 <input type="text" id="name" name="name" value="{{ old('name', $user->name) }}" required
                        class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-blue-600 transition">
                 @error('name') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror

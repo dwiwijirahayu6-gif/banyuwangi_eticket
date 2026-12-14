@@ -9,7 +9,7 @@ use App\Modules\Ordering\Data\CartView;
 use App\Modules\Ordering\Exceptions\CartException;
 use Illuminate\Support\Facades\Redis;
 
-final class CartService
+class CartService
 {
     private const KEY_PREFIX = 'cart:';
 
@@ -62,7 +62,7 @@ final class CartService
             'note' => $note,
             'price_at_add' => (int) $ticketType->price,
             'destination_name' => (string) $ticketType->tenant->display_name,
-            'ticket_type_name' => (string) $ticketType->name,
+            'ticket_type_name' => (string) $ticketType->category,
         ];
 
         $this->persist($session, $items);
@@ -172,8 +172,8 @@ final class CartService
             ticketTypeId: (int) $item['ticket_type_id'],
             tenantId: (int) $item['tenant_id'],
             visitSlotId: (int) ($item['visit_slot_id'] ?? 0),
-            destinationName: $ticketType?->destination?->name ?? $ticketType?->tenant->display_name ?? (string) $item['destination_name'],
-            ticketTypeName: $ticketType?->name ?? (string) $item['ticket_type_name'],
+            destinationName: $ticketType?->destination?->name ?? $ticketType?->tenant?->display_name ?? (string) $item['destination_name'],
+            ticketTypeName: $ticketType?->name ?: ($ticketType?->category ?? (string) $item['ticket_type_name']),
             visitDate: (string) $item['visit_date'],
             quantity: $quantity,
             unitPrice: $unitPrice,

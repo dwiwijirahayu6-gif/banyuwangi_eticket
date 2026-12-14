@@ -1,5 +1,7 @@
 <?php
 
+$defaultPaymentGateway = 'static_qris';
+
 return [
 
     /*
@@ -34,5 +36,18 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+
+    'midtrans' => [
+        'enabled' => env('MIDTRANS_ENABLED', false),
+        'server_key' => env('MIDTRANS_SERVER_KEY'),
+        'signature_secret_key' => env('MIDTRANS_SIGNATURE_SECRET_KEY'),
+        'merchant_id' => env('MIDTRANS_MERCHANT_ID'),
+        'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
+        'base_url' => env('MIDTRANS_IS_PRODUCTION', false)
+            ? 'https://api.midtrans.com'
+            : 'https://api.sandbox.midtrans.com',
+    ],
+
+    'payment_gateway' => env('PAYMENT_GATEWAY', $defaultPaymentGateway),
 
 ];

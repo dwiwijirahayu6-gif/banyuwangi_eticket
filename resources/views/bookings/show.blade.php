@@ -44,7 +44,7 @@
         <div class="border-t border-slate-100 pt-3 space-y-1.5">
             @foreach ($booking->items as $item)
                 <div class="flex justify-between">
-                    <span>{{ $item->ticketType->destination->name }} &ndash; {{ $item->ticketType->name }} &times; {{ $item->quantity }}</span>
+                    <span>{{ $item->ticketType->destination->name }} &ndash; {{ $item->ticketType->category }} &times; {{ $item->quantity }}</span>
                     <span class="font-medium">{{ $rupiah($item->subtotal) }}</span>
                 </div>
             @endforeach
@@ -54,6 +54,27 @@
         </div>
     </div>
 
+    @if ($booking->refundRequest)
+        <div class="rounded-2xl border border-blue-200 bg-blue-50 p-5 text-sm space-y-2">
+            <h2 class="font-bold text-blue-900">Status Pengembalian Dana</h2>
+            <p>
+                Status:
+                <strong>{{ $booking->refundRequest->status === 'processed' ? 'Dana dikembalikan' : 'Menunggu diproses' }}</strong>
+            </p>
+            <p>Nominal: <strong>{{ $rupiah($booking->refundRequest->refund_amount) }}</strong></p>
+            <p>Metode: {{ $booking->refundRequest->method === 'bank_transfer' ? 'Rekening bank' : 'E-wallet' }} — {{ $booking->refundRequest->provider }}</p>
+            <p>Tujuan: {{ $booking->refundRequest->maskedAccountIdentifier() }}</p>
+            @if ($booking->refundRequest->status === 'processed')
+                <p>Dana diproses pada {{ $booking->refundRequest->processed_at?->timezone('Asia/Jakarta')->locale('id')->translatedFormat('d F Y, H:i') }} WIB.</p>
+                @if ($booking->refundRequest->transfer_reference)
+                    <p>Referensi transfer: <span class="font-mono">{{ $booking->refundRequest->transfer_reference }}</span></p>
+                @endif
+            @else
+                <p class="text-blue-800">Pengelola akan mentransfer dana ke tujuan yang Anda pilih.</p>
+            @endif
+        </div>
+    @endif
+
     @if ($booking->status === 'pending_payment')
         <a href="{{ route('payment.show', $booking) }}" class="block text-center bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2.5 rounded-xl shadow-md transition">Lanjutkan Pembayaran</a>
     @endif
@@ -61,7 +82,18 @@
     {{-- E-tiket --}}
     @if ($booking->tickets->isNotEmpty())
         <div class="space-y-3">
-            <h2 class="text-lg font-bold text-slate-900">E-Tiket</h2>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg font-bold text-slate-900">E-Tiket</h2>
+                @if (in_array($booking->status, ['paid', 'completed'], true))
+                    <a href="{{ route('bookings.tickets.pdf', $booking) }}"
+                       class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+                        </svg>
+                        Unduh E-Tiket (PDF)
+                    </a>
+                @endif
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 @foreach ($booking->tickets as $ticket)
                     @php $active = $ticket->status === 'issued'; @endphp
@@ -87,11 +119,52 @@
             @if ($blockedReason)
                 <p class="text-sm text-slate-600">{{ $blockedReason }}</p>
             @else
-                @if ($booking->status === 'paid')
-                    <p class="text-sm text-slate-600">Tiket akan dibatalkan. Pengembalian dana diproses oleh pengelola destinasi.</p>
-                @endif
                 <form method="POST" action="{{ route('bookings.cancel', $booking) }}" onsubmit="return confirm('Yakin ingin membatalkan pesanan ini? Tindakan ini tidak dapat diurungkan.')" class="space-y-3">
                     @csrf
+                @if ($booking->status === 'paid')
+                    <p class="text-sm text-slate-600">
+                        Tiket akan dibatalkan dan pengembalian dana sebesar <strong>{{ $rupiah($booking->total_amount) }}</strong>
+                        diproses secara manual oleh pengelola.
+                    </p>
+                    <div class="space-y-1">
+                        <label for="refund_method" class="block text-xs font-semibold text-slate-600">Metode pengembalian dana</label>
+                        <select id="refund_method" name="refund_method" required
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                            <option value="">Pilih rekening bank atau e-wallet</option>
+                            <option value="bank_transfer" @selected(old('refund_method') === 'bank_transfer')>Rekening bank</option>
+                            <option value="e_wallet" @selected(old('refund_method') === 'e_wallet')>E-wallet</option>
+                        </select>
+                        @error('refund_method')
+                            <p class="text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <div class="space-y-1">
+                        <label for="refund_provider" class="block text-xs font-semibold text-slate-600">Nama bank / e-wallet</label>
+                        <input type="text" id="refund_provider" name="refund_provider" value="{{ old('refund_provider') }}" maxlength="80" required
+                               placeholder="Contoh: BCA atau DANA"
+                               class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                        @error('refund_provider')
+                            <p class="text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <div class="space-y-1">
+                        <label for="refund_account_holder" class="block text-xs font-semibold text-slate-600">Nama pemilik rekening / e-wallet</label>
+                        <input type="text" id="refund_account_holder" name="refund_account_holder" maxlength="255" required
+                               class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                        @error('refund_account_holder')
+                            <p class="text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <div class="space-y-1">
+                        <label for="refund_account_identifier" class="block text-xs font-semibold text-slate-600">Nomor rekening / nomor e-wallet</label>
+                        <input type="text" id="refund_account_identifier" name="refund_account_identifier" inputmode="tel" autocomplete="off" maxlength="64" required
+                               class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                        @error('refund_account_identifier')
+                            <p class="text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <p class="text-xs text-slate-500">Jangan masukkan PIN, kata sandi, atau kode OTP.</p>
+                @endif
                     <textarea name="cancel_reason" rows="2" maxlength="250" placeholder="Alasan pembatalan (opsional)"
                               class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">{{ old('cancel_reason') }}</textarea>
                     <button type="submit" class="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">Batalkan Pesanan</button>

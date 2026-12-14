@@ -73,7 +73,7 @@ final class CheckoutService
             $booking->customer_name = $customerDetails['name'] ?? 'Pelanggan';
             $booking->customer_email = $customerDetails['email'] ?? 'guest@example.com';
             $booking->customer_phone = $customerDetails['phone'] ?? '08000000000';
-            $booking->total_amount = $view->grandTotal;
+            $booking->total_amount = $view->grandTotal();
             $booking->status = 'pending_payment';
             $booking->visit_date = $visitDate;
             $booking->expires_at = now()->addMinutes(30);

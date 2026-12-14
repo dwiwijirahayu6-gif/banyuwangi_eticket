@@ -47,6 +47,7 @@ class TenantTicketPriceSnapshotAndIsolationTest extends TestCase
             'visit_date' => now('Asia/Jakarta')->toDateString(),
             'quota_capacity' => 100,
             'quota_remaining' => 100,
+            'is_active' => true,
         ]);
 
         return [$tenant, $user, $destination];
@@ -55,11 +56,20 @@ class TenantTicketPriceSnapshotAndIsolationTest extends TestCase
     public function test_updating_ticket_master_price_preserves_existing_booking_price_snapshot(): void
     {
         [$tenant, $user, $destination] = $this->createTenantSetup('TEN-SNAP');
+        $visitDate = VisitSlot::query()
+            ->where('destination_id', $destination->id)
+            ->firstOrFail()
+            ->visit_date
+            ->toDateString();
+        $this->assertTrue(VisitSlot::query()
+            ->where('destination_id', $destination->id)
+            ->whereDate('visit_date', $visitDate)
+            ->where('is_active', true)
+            ->exists());
 
         Livewire::actingAs($user)
             ->test('catalog::ticket-manager', ['tenantId' => $tenant->id])
             ->set('name', 'Tiket Wisatawan Lokal')
-            ->set('destinationId', $destination->id)
             ->set('category', 'Tiket Wisatawan Lokal')
             ->set('basePrice', 20000)
             ->set('stockQty', 50)
@@ -70,7 +80,7 @@ class TenantTicketPriceSnapshotAndIsolationTest extends TestCase
         $ticket = TicketType::withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->firstOrFail();
 
         $booking = app(BookingService::class)->checkout($destination, [
-            'visit_date' => now('Asia/Jakarta')->toDateString(),
+            'visit_date' => $visitDate,
             'customer_name' => 'Siti Pembeli',
             'customer_email' => 'siti@example.test',
             'customer_phone' => '081234567890',

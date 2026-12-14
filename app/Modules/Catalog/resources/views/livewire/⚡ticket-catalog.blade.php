@@ -164,12 +164,12 @@ public function categories(): \Illuminate\Support\Collection
                             <img src="{{ $ticket->photoUrl() }}" alt="" class="size-14 shrink-0 rounded object-cover">
                         @else
                             <span class="flex size-14 shrink-0 items-center justify-center rounded bg-zinc-200 text-sm font-bold text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300">
-                                {{ Str::upper(Str::substr($ticket->name, 0, 2)) }}
+                                {{ Str::upper(Str::substr($ticket->category, 0, 2)) }}
                             </span>
                         @endif
 
                         <div class="min-w-0 flex-1">
-                            <p class="truncate font-semibold">{{ $ticket->name }}</p>
+                            <p class="truncate font-semibold">{{ $ticket->category }}</p>
                             <p class="truncate text-xs text-zinc-500">
                                 {{ $ticket->description ? $ticket->description.' · ' : '' }}± {{ $ticket->prep_minutes }} mnt
                             </p>

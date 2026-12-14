@@ -36,7 +36,7 @@ class TenantDashboardTest extends TestCase
         UserTenantRole::create([
             'user_id' => $user->id,
             'tenant_id' => $tenant->id,
-            'role' => 'operator',
+            'role' => 'tenant_admin',
         ]);
 
         $destination = Destination::create([
