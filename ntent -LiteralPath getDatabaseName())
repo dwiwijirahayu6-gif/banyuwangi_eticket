@@ -1,0 +1,11 @@
+[1mdiff --git a/package-lock.json b/package-lock.json[m
+[1mindex 62fca2a..08f5c21 100644[m
+[1m--- a/package-lock.json[m
+[1m+++ b/package-lock.json[m
+[36m@@ -1,5 +1,5 @@[m
+ {[m
+[31m-    "name": "banyuwangi_eticket",[m
+[32m+[m[32m    "name": "banyuwangi_etickett",[m
+     "lockfileVersion": 3,[m
+     "requires": true,[m
+     "packages": {[m
