@@ -147,6 +147,49 @@ class RefundProcessingTest extends TestCase
             ->assertSee('****7890');
     }
 
+    public function test_tenant_refund_menu_lists_only_requests_for_its_tenant(): void
+    {
+        $tenantA = Tenant::factory()->create(['status' => 'active']);
+        $tenantB = Tenant::factory()->create(['status' => 'active']);
+        $tenantAdmin = $this->createTenantAdmin($tenantA);
+        $bookingA = $this->createCancelledBooking();
+        $bookingB = $this->createCancelledBooking();
+        $this->createBookingItem($bookingA, $tenantA);
+        $this->createBookingItem($bookingB, $tenantB);
+
+        RefundRequest::factory()->create([
+            'booking_id' => $bookingA->id,
+            'tenant_id' => $tenantA->id,
+        ]);
+        RefundRequest::factory()->create([
+            'booking_id' => $bookingB->id,
+            'tenant_id' => $tenantB->id,
+        ]);
+
+        $fieldOfficer = User::factory()->create([
+            'role' => 'field_officer',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
+        UserTenantRole::create([
+            'user_id' => $fieldOfficer->id,
+            'tenant_id' => $tenantA->id,
+            'role' => 'field_officer',
+        ]);
+
+        $this->actingAs($fieldOfficer)
+            ->get(route('tenant.reservasi.refunds', ['tenant' => $tenantA->code]))
+            ->assertForbidden();
+
+        $this->actingAs($tenantAdmin)
+            ->get(route('tenant.reservasi.refunds', ['tenant' => $tenantA->code]))
+            ->assertOk()
+            ->assertSee('Pengembalian Dana')
+            ->assertSee($bookingA->booking_code)
+            ->assertDontSee($bookingB->booking_code)
+            ->assertSee('Lihat &amp; Validasi Refund', false);
+    }
+
     public function test_cross_tenant_refund_is_hidden_from_tenant_and_processed_by_super_admin(): void
     {
         $tenantA = Tenant::factory()->create(['status' => 'active']);

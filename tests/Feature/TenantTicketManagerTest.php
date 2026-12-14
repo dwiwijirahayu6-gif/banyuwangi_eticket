@@ -50,10 +50,11 @@ class TenantTicketManagerTest extends TestCase
             ->assertDontSee('Akun Pengelola')
             ->assertSee('Kelola Tiket Wisata')
             ->assertSee('Kategori Tiket')
-            ->assertSee('Nama Tiket')
-            ->assertSee('Kuota / Stok Harian')
-            ->assertSee('Foto Tiket/Atraksi')
-            ->assertSee('type="file"', false)
+            ->assertDontSee('Nama Tiket')
+            ->assertDontSee('Kuota / Stok Harian')
+            ->assertDontSee('Foto Tiket/Atraksi')
+            ->assertDontSee('Waktu Pelayanan / Siap')
+            ->assertDontSee('type="file"', false)
             ->assertSeeLivewire('catalog::ticket-manager');
     }
 
@@ -65,7 +66,6 @@ class TenantTicketManagerTest extends TestCase
             ->test('catalog::ticket-manager', ['tenantId' => $tenant->id])
             ->set('category', 'Tiket Masuk')
             ->set('basePrice', 20000)
-            ->set('prepMinutes', 5)
             ->call('createTicket')
             ->assertHasNoErrors();
 
@@ -126,7 +126,6 @@ class TenantTicketManagerTest extends TestCase
             ->test('catalog::ticket-manager', ['tenantId' => $tenant->id])
             ->set('category', 'Tiket Masuk')
             ->set('basePrice', 35000)
-            ->set('prepMinutes', 5)
             ->call('createTicket')
             ->assertHasNoErrors();
 

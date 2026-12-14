@@ -44,10 +44,10 @@ $canViewReports = $isTenantAdmin;
 
         {{-- Sidebar --}}
         <aside :class="open ? 'translate-x-0' : '-translate-x-full'"
-            class="fixed inset-y-0 left-0 z-50 w-72 transform border-r border-slate-200 bg-white p-5 transition-transform duration-200 lg:static lg:translate-x-0 flex flex-col justify-between shadow-sm">
-            <div>
+            class="fixed inset-y-0 left-0 z-50 flex h-screen w-72 transform flex-col border-r border-slate-200 bg-white p-5 shadow-sm transition-transform duration-200 lg:sticky lg:top-0 lg:self-start lg:translate-x-0 lg:overflow-hidden">
+            <div class="flex min-h-0 flex-1 flex-col">
                 {{-- Logo & Brand --}}
-                <div class="mb-6 flex items-center justify-between pb-4 border-b border-slate-100">
+                <div class="mb-6 flex shrink-0 items-center justify-between border-b border-slate-100 pb-4">
                     <div class="flex items-center gap-3">
                         <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white font-bold shadow-md shadow-blue-500/20">
                             BW
@@ -65,14 +65,14 @@ $canViewReports = $isTenantAdmin;
                 </div>
 
                 {{-- Tenant Badge --}}
-                <div class="mb-5 rounded-xl bg-blue-50/80 p-3 border border-blue-100/80">
+                <div class="mb-5 shrink-0 rounded-xl border border-blue-100/80 bg-blue-50/80 p-3">
                     <p class="text-[11px] font-semibold uppercase tracking-wider text-blue-600">Destinasi Terdaftar</p>
                     <p class="text-xs font-bold text-slate-900 truncate mt-0.5">{{ $tenantName }}</p>
                     <p class="text-[10px] text-slate-500 font-mono mt-0.5">{{ $tenantCode }}</p>
                 </div>
 
                 {{-- Navigation --}}
-                <nav class="space-y-1 text-sm font-medium">
+                <nav class="min-h-0 flex-1 space-y-1 overflow-y-auto pb-2 text-sm font-medium">
                     <a href="{{ route('tenant.dashboard', ['tenant' => $tenantCode]) }}"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition {{ request()->routeIs('tenant.dashboard') ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -109,11 +109,18 @@ $canViewReports = $isTenantAdmin;
 
                     @if ($canViewReservations)
                     <a href="{{ route('tenant.reservasi', ['tenant' => $tenantCode]) }}"
-                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition {{ request()->routeIs('tenant.reservasi*') ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition {{ request()->routeIs('tenant.reservasi', 'tenant.reservasi.show') ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
                         </svg>
                         <span>Reservasi</span>
+                    </a>
+                    <a href="{{ route('tenant.reservasi.refunds', ['tenant' => $tenantCode]) }}"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition {{ request()->routeIs('tenant.reservasi.refunds') ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h2m4 0h2m-9 5h12a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        <span>Pengembalian Dana</span>
                     </a>
                     @endif
 
@@ -176,8 +183,8 @@ $canViewReports = $isTenantAdmin;
             </div>
 
             {{-- Footer Sidebar: User & Logout --}}
-            <div class="pt-4 border-t border-slate-100">
-                <div class="flex items-center gap-3 mb-3 px-2">
+            <div class="sticky bottom-0 z-10 shrink-0 border-t border-slate-100 bg-white pt-3">
+                <div class="mb-2 flex items-center gap-3 px-2">
                     <div class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-slate-700 font-semibold text-xs">
                         {{ strtoupper(substr($user->name ?? 'A', 0, 1)) }}
                     </div>

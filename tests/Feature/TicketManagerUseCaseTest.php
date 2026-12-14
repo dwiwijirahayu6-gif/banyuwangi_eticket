@@ -43,18 +43,20 @@ class TicketManagerUseCaseTest extends TestCase
         return [$tenant, $user, $dest];
     }
 
-    public function test_ticket_details_can_be_saved_without_a_ticket_photo_upload(): void
+    public function test_ticket_details_save_without_name_stock_prep_time_or_photo_fields(): void
     {
         [$tenant, $user, $dest] = $this->tenantWithMember();
 
         Livewire::actingAs($user)
             ->test('catalog::ticket-manager', ['tenantId' => $tenant->id])
-            ->assertSee('Foto Tiket/Atraksi')
-            ->assertSee('type="file"', false)
+            ->assertDontSee('Nama Tiket')
+            ->assertDontSee('Kuota / Stok Harian')
+            ->assertDontSee('Waktu Pelayanan / Siap')
+            ->assertDontSee('Foto Tiket/Atraksi')
+            ->assertDontSee('type="file"', false)
             ->set('description', 'Tiket masuk area savana dan pantai bama')
             ->set('category', 'Tiket Masuk')
             ->set('basePrice', 30000)
-            ->set('prepMinutes', 5)
             ->call('createTicket')
             ->assertHasNoErrors();
 
@@ -66,6 +68,29 @@ class TicketManagerUseCaseTest extends TestCase
         $this->assertSame('Tiket masuk area savana dan pantai bama', $ticket->description);
         $this->assertSame(5, $ticket->prep_minutes);
         $this->assertNull($ticket->photo_path);
+    }
+
+    public function test_local_and_foreign_entry_categories_use_fixed_default_prices(): void
+    {
+        [$tenant, $user, $dest] = $this->tenantWithMember();
+
+        Livewire::actingAs($user)
+            ->test('catalog::ticket-manager', ['tenantId' => $tenant->id])
+            ->set('category', 'Tiket Wisatawan Lokal')
+            ->assertSet('basePrice', 15000)
+            ->set('category', 'Tiket Wisatawan Mancanegara')
+            ->assertSet('basePrice', 50000)
+            ->call('createTicket')
+            ->assertHasNoErrors();
+
+        $ticket = TicketType::withoutGlobalScope('tenant')
+            ->where('tenant_id', $tenant->id)
+            ->where('destination_id', $dest->id)
+            ->where('category', 'Tiket Wisatawan Mancanegara')
+            ->firstOrFail();
+
+        $this->assertSame(50000, (int) $ticket->price);
+        $this->assertSame('Tiket Wisatawan Mancanegara', $ticket->name);
     }
 
     public function test_validation_errors_are_per_field_and_input_is_kept(): void
@@ -100,7 +125,6 @@ class TicketManagerUseCaseTest extends TestCase
             ->test('catalog::ticket-manager', ['tenantId' => $tenant->id])
             ->call('edit', $ticket->id)
             ->assertSet('category', 'Parkir & Fasilitas')
-            ->set('name', 'Tiket Parkir Baru')
             ->set('basePrice', 15000)
             ->call('updateTicket')
             ->assertHasNoErrors()
@@ -108,7 +132,7 @@ class TicketManagerUseCaseTest extends TestCase
 
         $updatedTicket = TicketType::withTrashed()->withoutGlobalScope('tenant')->find($ticket->id);
         $this->assertSame(15000, (int) $updatedTicket->price);
-        $this->assertSame('Tiket Parkir Baru', $updatedTicket->name);
+        $this->assertSame('Parkir & Fasilitas', $updatedTicket->name);
         $this->assertSame('tenant-tickets/legacy-ticket-photo.webp', $updatedTicket->photo_path);
         $this->assertSoftDeleted('ticket_types', ['id' => $ticket->id]);
     }

@@ -101,10 +101,18 @@
                         <div class="ticket-qr shrink-0" data-code="{{ $ticket->ticket_code }}"></div>
                         <div class="text-xs space-y-1 min-w-0">
                             <p class="font-mono font-semibold text-slate-800 break-all">{{ $ticket->ticket_code }}</p>
+                            <p class="font-semibold text-slate-700">{{ $ticket->bookingItem->ticketType->category ?? 'Tiket Masuk' }}</p>
                             <p class="text-slate-500">{{ $ticket->visit_date->locale('id')->translatedFormat('d F Y') }}</p>
                             <p class="font-semibold {{ $active ? 'text-emerald-600' : 'text-slate-500' }}">
                                 {{ ['issued' => 'Aktif', 'checked_in' => 'Sudah digunakan', 'expired' => 'Kedaluwarsa', 'cancelled' => 'Dibatalkan'][$ticket->status] ?? $ticket->status }}
                             </p>
+                            @if ($active)
+                                <button type="button"
+                                        class="ticket-jpg-download mt-1 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+                                        data-code="{{ $ticket->ticket_code }}">
+                                    Unduh QR (JPG)
+                                </button>
+                            @endif
                         </div>
                     </div>
                 @endforeach
@@ -183,6 +191,42 @@
 <script>
     document.querySelectorAll('.ticket-qr').forEach(function (el) {
         new QRCode(el, { text: el.dataset.code, width: 96, height: 96 });
+    });
+
+    document.querySelectorAll('.ticket-jpg-download').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const qrContainer = button.closest('.flex')?.querySelector('.ticket-qr');
+            const qrImage = qrContainer?.querySelector('img');
+            const qrCanvas = qrContainer?.querySelector('canvas');
+
+            function downloadFromCanvas(sourceCanvas) {
+                const jpgCanvas = document.createElement('canvas');
+                jpgCanvas.width = sourceCanvas.width;
+                jpgCanvas.height = sourceCanvas.height;
+                const context = jpgCanvas.getContext('2d');
+                context.fillStyle = '#ffffff';
+                context.fillRect(0, 0, jpgCanvas.width, jpgCanvas.height);
+                context.drawImage(sourceCanvas, 0, 0);
+
+                const link = document.createElement('a');
+                link.download = 'QR-Tiket-' + button.dataset.code + '.jpg';
+                link.href = jpgCanvas.toDataURL('image/jpeg', 0.95);
+                link.click();
+            }
+
+            if (qrCanvas) {
+                downloadFromCanvas(qrCanvas);
+            } else if (qrImage) {
+                const sourceCanvas = document.createElement('canvas');
+                sourceCanvas.width = qrImage.naturalWidth || 96;
+                sourceCanvas.height = qrImage.naturalHeight || 96;
+                const context = sourceCanvas.getContext('2d');
+                context.fillStyle = '#ffffff';
+                context.fillRect(0, 0, sourceCanvas.width, sourceCanvas.height);
+                context.drawImage(qrImage, 0, 0, sourceCanvas.width, sourceCanvas.height);
+                downloadFromCanvas(sourceCanvas);
+            }
+        });
     });
 </script>
 @endpush

@@ -69,10 +69,8 @@ class TenantTicketPriceSnapshotAndIsolationTest extends TestCase
 
         Livewire::actingAs($user)
             ->test('catalog::ticket-manager', ['tenantId' => $tenant->id])
-            ->set('name', 'Tiket Wisatawan Lokal')
             ->set('category', 'Tiket Wisatawan Lokal')
             ->set('basePrice', 20000)
-            ->set('stockQty', 50)
             ->set('isAvailable', true)
             ->call('createTicket')
             ->assertHasNoErrors();

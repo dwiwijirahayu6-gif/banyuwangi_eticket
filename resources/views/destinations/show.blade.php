@@ -64,7 +64,7 @@
                             <p class="text-xs text-slate-500">Rp {{ number_format((float) $type->price, 0, ',', '.') }} / tiket</p>
                         </div>
                         <input type="number" name="quantities[{{ $type->id }}]" min="0" max="{{ $maxTickets }}"
-                               @disabled($destination->isTemporarilyClosed() || ! $type->is_available || $type->stock_qty <= 0)
+                               @disabled($destination->isTemporarilyClosed() || ! $type->is_available)
                                value="{{ old('quantities.'.$type->id, 0) }}" data-price="{{ (int) round((float) $type->price) }}"
                                class="qty w-20 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:border-blue-500 disabled:opacity-50">
                     </div>
